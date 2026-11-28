@@ -33,6 +33,7 @@ export type CaptionCategory = "all" | "trending" | "clean-tech" | "editorial-fil
 
 export type FontWeightOption = "default" | "light" | "regular" | "medium" | "bold" | "extra-bold";
 export type CaptionModeOption = "phrase" | "word";
+export type AutoEmojiOption = "off" | "above" | "below";
 export type WeightTransitionOption = "none" | "light-to-bold" | "bold-to-light";
 export type FontStyleOption = "default" | "normal" | "italic";
 export type TextCasingOption = "default" | "uppercase" | "title" | "original";
@@ -106,6 +107,8 @@ export interface CaptionJob {
   customFont: string | null;
   fontSize?: number | null;
   captionMode?: CaptionModeOption | null;
+  autoEmojis?: AutoEmojiOption | null;
+  multiColor?: boolean;
   fontWeight: string | null;
   weightTransition: string | null;
   fontStyle?: FontStyleOption | null;
@@ -167,6 +170,8 @@ export interface RerenderJobRequest {
   customFont?: string | null;
   fontSize?: number | null;
   captionMode?: CaptionModeOption | null;
+  autoEmojis?: AutoEmojiOption | null;
+  multiColor?: boolean;
   fontWeight?: string | null;
   weightTransition?: string | null;
   fontStyle?: FontStyleOption | null;

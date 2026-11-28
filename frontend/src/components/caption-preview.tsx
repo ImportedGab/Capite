@@ -7,6 +7,7 @@ import { CAPTION_POSITION_MIN, CAPTION_POSITION_MAX } from "~/lib/caption-styles
 import type {
   CaptionStyleConfig,
   CaptionModeOption,
+  AutoEmojiOption,
   FontWeightOption,
   WeightTransitionOption,
   FontStyleOption,
@@ -20,6 +21,8 @@ interface CaptionPreviewProps {
   customFont?: string | null;
   fontSize?: number;
   captionMode?: CaptionModeOption;
+  autoEmojis?: AutoEmojiOption;
+  multiColor?: boolean;
   fontWeight?: FontWeightOption | null;
   weightTransition?: WeightTransitionOption | null;
   fontStyle?: FontStyleOption | null;
@@ -90,6 +93,8 @@ export function CaptionPreview({
   customFont,
   fontSize = 100,
   captionMode = "phrase",
+  autoEmojis = "off",
+  multiColor = false,
   fontWeight,
   weightTransition = "none",
   fontStyle,
@@ -312,7 +317,7 @@ export function CaptionPreview({
             {/* Draggable caption overlay */}
             <div
               className={cn(
-                "absolute right-0 left-0 flex justify-center px-3 transition-[bottom] duration-100",
+                "absolute right-0 left-0 flex flex-col items-center justify-center px-3 transition-[bottom] duration-100",
                 "touch-none select-none",
                 isDragging ? "cursor-grabbing" : "cursor-grab",
               )}
@@ -320,6 +325,24 @@ export function CaptionPreview({
               onMouseDown={handleDragStart}
               onTouchStart={handleDragStart}
             >
+              {autoEmojis === "above" && (
+                <img
+                  src={
+                    [
+                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif",
+                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f4b8/512.gif",
+                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3c6/512.gif",
+                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3af/512.gif",
+                    ][activeWordIndex % 4]
+                  }
+                  alt=""
+                  className="pointer-events-none mb-1.5 select-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] transition-transform duration-150"
+                  style={{
+                    width: `${Math.max(24, Math.round(30 * (fontSize / 100)))}px`,
+                    height: `${Math.max(24, Math.round(30 * (fontSize / 100)))}px`,
+                  }}
+                />
+              )}
               <span
                 className="pointer-events-none text-center leading-tight flex flex-wrap justify-center items-center gap-x-1.5 gap-y-1 max-w-[90%]"
                 style={{
@@ -386,9 +409,13 @@ export function CaptionPreview({
                       }
                     })();
 
+                    const resolvedActiveHighlight = multiColor
+                      ? (["#EF4444", "#22C55E", "#FACC15"][activeWordIndex % 3] ?? activeHighlightColor)
+                      : activeHighlightColor;
+
                     const activeGlowFilter =
                       style.animationType === "glow" || style.id === "cyberpunk"
-                        ? `drop-shadow(0 0 8px ${activeHighlightColor}) drop-shadow(0 0 16px ${activeHighlightColor})`
+                        ? `drop-shadow(0 0 8px ${resolvedActiveHighlight}) drop-shadow(0 0 16px ${resolvedActiveHighlight})`
                         : undefined;
 
                     return (
@@ -396,7 +423,7 @@ export function CaptionPreview({
                         key={`${word}-${i}`}
                         className="inline-block transition-all duration-150"
                         style={{
-                          color: activeHighlightColor,
+                          color: resolvedActiveHighlight,
                           fontWeight: wordWeight,
                           transform: activeTransform,
                           textShadow: outlineTextShadow,
@@ -424,6 +451,24 @@ export function CaptionPreview({
                   );
                 })}
               </span>
+              {autoEmojis === "below" && (
+                <img
+                  src={
+                    [
+                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif",
+                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f4b8/512.gif",
+                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3c6/512.gif",
+                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3af/512.gif",
+                    ][activeWordIndex % 4]
+                  }
+                  alt=""
+                  className="pointer-events-none mt-1.5 select-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] transition-transform duration-150"
+                  style={{
+                    width: `${Math.max(24, Math.round(30 * (fontSize / 100)))}px`,
+                    height: `${Math.max(24, Math.round(30 * (fontSize / 100)))}px`,
+                  }}
+                />
+              )}
             </div>
 
             {/* Drag reposition hint */}

@@ -53,6 +53,8 @@ class JobStorage:
         font_size: Optional[int] = None,
         caption_mode: Optional[str] = None,
         outline_size: Optional[float] = None,
+        auto_emojis: Optional[str] = None,
+        multi_color: bool = False,
     ) -> str:
         """Create a new job and return its UUID."""
         job_id = str(uuid.uuid4())
@@ -76,6 +78,8 @@ class JobStorage:
             "font_size": font_size if font_size is not None else 100,
             "caption_mode": caption_mode or "phrase",
             "outline_size": outline_size,
+            "auto_emojis": auto_emojis or "off",
+            "multi_color": bool(multi_color),
             "status": "pending",
             "progress": 0,
             "current_phase": None,

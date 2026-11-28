@@ -147,6 +147,7 @@ def generate_ass_from_transcript(
     font_size: int | None = None,
     caption_mode: str | None = None,
     outline_size: float | None = None,
+    multi_color: bool = False,
 ) -> bool:
     """Generate an ASS subtitle file from a transcript dict.
 
@@ -177,6 +178,7 @@ def generate_ass_from_transcript(
         font_size=font_size,
         caption_mode=caption_mode,
         outline_size=outline_size,
+        multi_color=multi_color,
     )
 
 
@@ -216,27 +218,45 @@ def _check_ass_filter_available() -> None:
         raise RuntimeError("ffmpeg not found; please install ffmpeg") from exc
 
 
-def burn_subtitles(video_path: str, ass_path: str, output_path: str) -> bool:
-    """Burn ASS subtitles into *video_path* and write to *output_path*.
+def burn_subtitles(
+    video_path: str,
+    ass_path: str,
+    output_path: str,
+    *,
+    emoji_track_path: str | None = None,
+    emoji_y_pos: int | None = None,
+) -> bool:
+    """Burn ASS subtitles (and optional single-track RGBA emoji overlay) into *video_path*.
 
-    Uses libx264 with veryfast preset and CRF 18 for high quality output.
-    Audio is stream-copied without re-encoding.
-
-    Returns True on success.
-
-    Raises:
-        RuntimeError: if ffmpeg is not installed, lacks libass, or returns a
-                      non-zero exit code.
+    Always normalizes input to ``yuv420p`` before ``ass`` / ``overlay`` so ``yuvj420p``
+    full-range sources never clip or double vertically under ``h264_nvenc``.
     """
     _check_ass_filter_available()
 
     escaped_ass = _escape_ffmpeg_filter_path(ass_path)
-    base_cmd = [
-        "ffmpeg",
-        "-y",
-        "-i", video_path,
-        "-vf", f"ass='{escaped_ass}'",
-    ]
+    if emoji_track_path and os.path.isfile(emoji_track_path):
+        y_val = emoji_y_pos if emoji_y_pos is not None else 1200
+        base_cmd = [
+            "ffmpeg",
+            "-y",
+            "-i", video_path,
+            "-i", emoji_track_path,
+            "-filter_complex",
+            (
+                f"[0:v]format=yuv420p,ass='{escaped_ass}'[vsub];"
+                f"[vsub][1:v]overlay=x=(W-w)/2:y={y_val}:format=auto:eof_action=pass:shortest=0[vout]"
+            ),
+            "-map", "[vout]",
+            "-map", "0:a?",
+        ]
+    else:
+        base_cmd = [
+            "ffmpeg",
+            "-y",
+            "-i", video_path,
+            "-vf", f"format=yuv420p,ass='{escaped_ass}'",
+        ]
+
     nvenc_cmd = base_cmd + [
         "-c:v", "h264_nvenc",
         "-preset", "p4",
@@ -249,6 +269,7 @@ def burn_subtitles(video_path: str, ass_path: str, output_path: str) -> bool:
         "-c:v", "libx264",
         "-preset", "veryfast",
         "-crf", "18",
+        "-pix_fmt", "yuv420p",
         "-c:a", "copy",
         output_path,
     ]
@@ -271,6 +292,55 @@ def burn_subtitles(video_path: str, ass_path: str, output_path: str) -> bool:
 
     _ = result  # success
     return True
+
+
+def _prepare_emoji_overlay(
+    transcript: dict,
+    duration: float,
+    data_dir: str,
+    track_dir: str,
+    auto_emojis: str | bool | None,
+    caption_position: int,
+    video_height: int,
+    font_size: int | None,
+    caption_mode: str | None = None,
+) -> tuple[str | None, int | None]:
+    """Build single 30fps animated RGBA .mov overlay track for full-color moving emojis."""
+    mode = (
+        "above"
+        if auto_emojis is True
+        else (str(auto_emojis).lower() if auto_emojis else "off")
+    )
+    if mode not in ("above", "below"):
+        return None, None
+
+    import emoji_overlay
+
+    size_mult = max(0.5, min(2.0, (font_size or 100) / 100.0))
+    emoji_px = max(56, min(176, int(video_height * 0.062 * size_mult)))
+    emoji_px -= emoji_px % 2  # keep even dimensions
+
+    cache_dir = os.path.join(data_dir, "emoji_cache")
+    cues = emoji_overlay.extract_emoji_cues(transcript, cache_dir)
+    if not cues:
+        return None, None
+
+    track_path = os.path.join(track_dir, "emoji_track.mov")
+    built, canvas_px = emoji_overlay.build_animated_emoji_track(
+        cues, duration, track_path, emoji_px
+    )
+    if not built or canvas_px <= 0:
+        return None, None
+
+    baseline_y = int(video_height * (1.0 - caption_position / 100.0))
+    is_single_word = (caption_mode or "phrase").lower() == "word"
+    pad = (canvas_px - emoji_px) // 2
+    if mode == "below":
+        y_pos = min(video_height - canvas_px - 10, baseline_y + int(emoji_px * 0.25) - pad)
+    else:
+        above_mult = 2.15 if is_single_word else 3.10
+        y_pos = max(10, baseline_y - int(emoji_px * above_mult) - pad)
+    return built, y_pos
 
 
 # ---------------------------------------------------------------------------
@@ -296,6 +366,8 @@ def process_caption_job(
     font_size: int | None = None,
     caption_mode: str | None = None,
     outline_size: float | None = None,
+    auto_emojis: str | None = None,
+    multi_color: bool = False,
 ) -> None:
     """Run the full captioning pipeline for a job.
 
@@ -373,6 +445,7 @@ def process_caption_job(
             font_size=font_size,
             caption_mode=caption_mode,
             outline_size=outline_size,
+            multi_color=multi_color,
         )
 
         # Also persist ASS file in output dir for downloading/exporting
@@ -387,7 +460,27 @@ def process_caption_job(
         # ------------------------------------------------------------------
         storage.update_status(job_id, phase="finalizing", progress=90)
 
-        burn_subtitles(video_path, ass_path, output_path)
+        emoji_track, emoji_y = _prepare_emoji_overlay(
+            transcript,
+            duration,
+            data_dir,
+            os.path.dirname(ass_path),
+            auto_emojis,
+            caption_position,
+            height,
+            font_size,
+            caption_mode,
+        )
+        if emoji_track:
+            burn_subtitles(
+                video_path,
+                ass_path,
+                output_path,
+                emoji_track_path=emoji_track,
+                emoji_y_pos=emoji_y,
+            )
+        else:
+            burn_subtitles(video_path, ass_path, output_path)
 
         # ------------------------------------------------------------------
         # Phase 5: clean up temp files and finalise
@@ -429,6 +522,8 @@ def rerender_caption_job(
     font_size: int | None = None,
     caption_mode: str | None = None,
     outline_size: float | None = None,
+    auto_emojis: str | None = None,
+    multi_color: bool | None = None,
 ) -> bool:
     """Re-render an existing job's video with updated transcript and/or styles."""
     job = storage.get_job(job_id)
@@ -470,6 +565,8 @@ def rerender_caption_job(
     final_font_size = font_size if font_size is not None else job.get("font_size", 100)
     final_caption_mode = caption_mode if caption_mode is not None else job.get("caption_mode", "phrase")
     final_outline_size = outline_size if outline_size is not None else job.get("outline_size")
+    final_auto_emojis = auto_emojis if auto_emojis is not None else job.get("auto_emojis", "off")
+    final_multi_color = multi_color if multi_color is not None else bool(job.get("multi_color", False))
 
     # Probe video for dimensions & duration
     width, height, duration = probe_video(video_path)
@@ -508,12 +605,33 @@ def rerender_caption_job(
         font_size=final_font_size,
         caption_mode=final_caption_mode,
         outline_size=final_outline_size,
+        multi_color=final_multi_color,
     )
 
     storage.update_status(job_id, phase="finalizing", progress=90)
 
+    emoji_track, emoji_y = _prepare_emoji_overlay(
+        transcript,
+        duration,
+        data_dir,
+        output_dir,
+        final_auto_emojis,
+        final_position,
+        height,
+        final_font_size,
+        final_caption_mode,
+    )
     # Burn subtitles
-    burn_subtitles(video_path, ass_path, output_path)
+    if emoji_track:
+        burn_subtitles(
+            video_path,
+            ass_path,
+            output_path,
+            emoji_track_path=emoji_track,
+            emoji_y_pos=emoji_y,
+        )
+    else:
+        burn_subtitles(video_path, ass_path, output_path)
 
     # Update job fields in storage
     storage.update_job(
@@ -532,6 +650,8 @@ def rerender_caption_job(
         font_size=final_font_size,
         caption_mode=final_caption_mode,
         outline_size=final_outline_size,
+        auto_emojis=final_auto_emojis,
+        multi_color=final_multi_color,
         transcript=transcript,
     )
     storage.update_status(

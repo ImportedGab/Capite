@@ -47,6 +47,7 @@ import type {
   CaptionJob,
   CaptionStyle,
   CaptionModeOption,
+  AutoEmojiOption,
   AnimationType,
   FontWeightOption,
   FontStyleOption,
@@ -89,6 +90,10 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
   const [captionMode, setCaptionMode] = useState<CaptionModeOption>(
     job.captionMode || "phrase"
   );
+  const [autoEmojis, setAutoEmojis] = useState<AutoEmojiOption>(
+    job.autoEmojis || "off"
+  );
+  const [multiColor, setMultiColor] = useState<boolean>(Boolean(job.multiColor));
   const [fontWeight, setFontWeight] = useState<FontWeightOption>(
     (job.fontWeight as FontWeightOption) || "default"
   );
@@ -237,6 +242,8 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
       setCustomFont(null);
       setFontSize(100);
       setCaptionMode("phrase");
+      setAutoEmojis("off");
+      setMultiColor(false);
       setFontWeight("default");
       setFontStyle("default");
       setTextCasing("default");
@@ -264,6 +271,8 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
         customFont,
         fontSize,
         captionMode,
+        autoEmojis,
+        multiColor,
         fontWeight,
         fontStyle,
         textCasing,
@@ -668,6 +677,8 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
               customFont={customFont}
               fontSize={fontSize}
               captionMode={captionMode}
+              autoEmojis={autoEmojis}
+              multiColor={multiColor}
               fontWeight={fontWeight}
               primaryColor={primaryColor}
               highlightColor={highlightColor}
@@ -881,6 +892,16 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
                   captionMode={captionMode}
                   onChangeCaptionMode={(m) => {
                     setCaptionMode(m);
+                    setHasUnsavedChanges(true);
+                  }}
+                  autoEmojis={autoEmojis}
+                  onChangeAutoEmojis={(m) => {
+                    setAutoEmojis(m);
+                    setHasUnsavedChanges(true);
+                  }}
+                  multiColor={multiColor}
+                  onChangeMultiColor={(enabled) => {
+                    setMultiColor(enabled);
                     setHasUnsavedChanges(true);
                   }}
                   fontWeight={fontWeight}

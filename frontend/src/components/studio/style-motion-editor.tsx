@@ -17,6 +17,7 @@ import {
 import {
   type CaptionStyle,
   type CaptionModeOption,
+  type AutoEmojiOption,
   type AnimationType,
   type FontWeightOption,
   type FontStyleOption,
@@ -35,6 +36,10 @@ interface StyleMotionEditorProps {
   onChangeFontSize: (size: number) => void;
   captionMode: CaptionModeOption;
   onChangeCaptionMode: (mode: CaptionModeOption) => void;
+  autoEmojis: AutoEmojiOption;
+  onChangeAutoEmojis: (mode: AutoEmojiOption) => void;
+  multiColor: boolean;
+  onChangeMultiColor: (enabled: boolean) => void;
   fontWeight: FontWeightOption;
   onChangeFontWeight: (weight: FontWeightOption) => void;
   fontStyle: FontStyleOption;
@@ -77,6 +82,10 @@ export function StyleMotionEditor({
   onChangeFontSize,
   captionMode,
   onChangeCaptionMode,
+  autoEmojis,
+  onChangeAutoEmojis,
+  multiColor,
+  onChangeMultiColor,
   fontWeight,
   onChangeFontWeight,
   fontStyle,
@@ -292,6 +301,46 @@ export function StyleMotionEditor({
                   {opt.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Emoji Narration & Multi-Color Highlights */}
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-[11px] font-medium text-ink-muted">
+              Emoji Narration & Highlights
+            </label>
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+              {(
+                [
+                  { id: "off" as const, label: "Emojis Off" },
+                  { id: "above" as const, label: "Emoji Above" },
+                  { id: "below" as const, label: "Emoji Below" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeAutoEmojis(opt.id)}
+                  className={`rounded-lg border px-2 py-2 text-[11px] font-semibold transition-all ${
+                    autoEmojis === opt.id
+                      ? "border-brand bg-brand/15 text-brand"
+                      : "border-gray-300 bg-white text-gray-700 hover:border-brand/50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onChangeMultiColor(!multiColor)}
+                className={`rounded-lg border px-2 py-2 text-[11px] font-semibold transition-all ${
+                  multiColor
+                    ? "border-brand bg-brand/15 text-brand"
+                    : "border-gray-300 bg-white text-gray-700 hover:border-brand/50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                }`}
+              >
+                Multi-Color {multiColor ? "ON" : "OFF"}
+              </button>
             </div>
           </div>
 

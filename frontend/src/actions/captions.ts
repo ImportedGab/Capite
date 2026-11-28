@@ -90,6 +90,8 @@ export async function submitCaptionJob(
     const customFont = formData.get("customFont") as string | null;
     const fontSize = formData.get("fontSize") as string | null;
     const captionMode = formData.get("captionMode") as string | null;
+    const autoEmojis = formData.get("autoEmojis") as string | null;
+    const multiColor = formData.get("multiColor") as string | null;
     const fontWeight = formData.get("fontWeight") as string | null;
     const weightTransition = formData.get("weightTransition") as string | null;
     const fontStyle = formData.get("fontStyle") as string | null;
@@ -125,6 +127,12 @@ export async function submitCaptionJob(
     }
     if (captionMode) {
       backendFormData.append("captionMode", captionMode);
+    }
+    if (autoEmojis && autoEmojis !== "off") {
+      backendFormData.append("autoEmojis", autoEmojis);
+    }
+    if (multiColor === "true") {
+      backendFormData.append("multiColor", "true");
     }
     if (fontWeight) {
       backendFormData.append("fontWeight", fontWeight);

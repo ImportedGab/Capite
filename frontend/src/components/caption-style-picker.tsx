@@ -18,6 +18,7 @@ import {
   type CaptionStyle,
   type CaptionCategory,
   type CaptionModeOption,
+  type AutoEmojiOption,
   type FontWeightOption,
   type WeightTransitionOption,
   type FontStyleOption,
@@ -34,6 +35,10 @@ interface CaptionStylePickerProps {
   onFontSizeChange?: (size: number) => void;
   captionMode?: CaptionModeOption;
   onCaptionModeChange?: (mode: CaptionModeOption) => void;
+  autoEmojis?: AutoEmojiOption;
+  onAutoEmojisChange?: (mode: AutoEmojiOption) => void;
+  multiColor?: boolean;
+  onMultiColorChange?: (enabled: boolean) => void;
   fontWeight?: FontWeightOption;
   onFontWeightChange?: (weight: FontWeightOption) => void;
   weightTransition?: WeightTransitionOption;
@@ -220,6 +225,10 @@ export function CaptionStylePicker({
   onFontSizeChange,
   captionMode = "phrase",
   onCaptionModeChange,
+  autoEmojis = "off",
+  onAutoEmojisChange,
+  multiColor = false,
+  onMultiColorChange,
   fontWeight = "default",
   onFontWeightChange,
   weightTransition = "none",
@@ -264,6 +273,8 @@ export function CaptionStylePicker({
     customFont !== null ||
     fontSize !== 100 ||
     captionMode !== "phrase" ||
+    autoEmojis !== "off" ||
+    multiColor ||
     fontWeight !== "default" ||
     weightTransition !== "none" ||
     fontStyle !== "default" ||
@@ -280,6 +291,8 @@ export function CaptionStylePicker({
     onFontChange?.(null);
     onFontSizeChange?.(100);
     onCaptionModeChange?.("phrase");
+    onAutoEmojisChange?.("off");
+    onMultiColorChange?.(false);
     onFontWeightChange?.("default");
     onWeightTransitionChange?.("none");
     onFontStyleChange?.("default");
@@ -569,6 +582,49 @@ export function CaptionStylePicker({
                   <span className="text-[10px] opacity-75 font-normal">{opt.hint}</span>
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Emoji Narration & Multi-Color Highlights */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-foreground">Emoji Narration & Highlights</span>
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {(
+                [
+                  { id: "off" as const, label: "Emojis Off" },
+                  { id: "above" as const, label: "Emoji Above" },
+                  { id: "below" as const, label: "Emoji Below" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onAutoEmojisChange?.(opt.id)}
+                  className={cn(
+                    "rounded-lg px-2 py-1.5 text-[11px] font-medium border transition-all text-center cursor-pointer",
+                    autoEmojis === opt.id
+                      ? "border-brand bg-brand/15 text-brand font-semibold"
+                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onMultiColorChange?.(!multiColor)}
+                className={cn(
+                  "rounded-lg px-2 py-1.5 text-[11px] font-medium border transition-all text-center cursor-pointer",
+                  multiColor
+                    ? "border-brand bg-brand/15 text-brand font-semibold"
+                    : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                )}
+                title="Cycle Red / Green / Yellow on active words"
+              >
+                Multi-Color {multiColor ? "ON" : "OFF"}
+              </button>
             </div>
           </div>
 

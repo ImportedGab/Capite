@@ -44,6 +44,7 @@ def generate_ass(
     font_size: int | None = None,
     caption_mode: str | None = None,
     outline_size: float | None = None,
+    multi_color: bool = False,
 ) -> bool:
     """Generate an ASS subtitle file with styled word-by-word animations.
 
@@ -345,6 +346,10 @@ def generate_ass(
     # ------------------------------------------------------------------
     # Generate per-word subtitle events
     # ------------------------------------------------------------------
+    # Submagic-style alternating Red / Green / Yellow ASS colors (&H00BBGGRR&)
+    multi_color_palette = ("&H004444EF&", "&H005EC522&", "&H0015CCFA&")
+    active_word_counter = 0
+
     for _, line_end, word_list in subtitles:
         for idx, (word, word_start, _, _) in enumerate(word_list):
             # Event end = next word's start, or line end for last word
@@ -376,7 +381,12 @@ def generate_ass(
 
                 if i == idx:
                     # Current word — apply style-specific highlight
-                    word_color = highlight_color
+                    word_color = (
+                        multi_color_palette[active_word_counter % len(multi_color_palette)]
+                        if multi_color
+                        else highlight_color
+                    )
+                    active_word_counter += 1
 
                     if animation_type == "box" and not box_disabled:
                         # Active word inside solid highlight box with punchy spring scale

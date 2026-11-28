@@ -174,6 +174,9 @@ def create_app(testing: bool = False) -> Flask:
         caption_mode = request.form.get("captionMode") or "phrase"
         if caption_mode not in ("phrase", "word"):
             caption_mode = "phrase"
+        raw_emojis = (request.form.get("autoEmojis") or "off").lower()
+        auto_emojis = "above" if raw_emojis in ("1", "true", "yes", "above") else ("below" if raw_emojis == "below" else "off")
+        multi_color = (request.form.get("multiColor") or "").lower() in ("1", "true", "yes")
 
         # --- Optional color customizations ---
         primary_color = request.form.get("primaryColor") or None
@@ -207,6 +210,8 @@ def create_app(testing: bool = False) -> Flask:
             font_size=font_size,
             caption_mode=caption_mode,
             outline_size=outline_size,
+            auto_emojis=auto_emojis,
+            multi_color=multi_color,
         )
 
         # --- Start background processing (skipped in test mode) ---
@@ -304,6 +309,18 @@ def create_app(testing: bool = False) -> Flask:
         caption_mode = payload.get("captionMode") or job.get("caption_mode", "phrase")
         if caption_mode not in ("phrase", "word"):
             caption_mode = "phrase"
+        raw_emojis_p = payload.get("autoEmojis", job.get("auto_emojis", "off"))
+        if raw_emojis_p is True:
+            auto_emojis = "above"
+        elif isinstance(raw_emojis_p, str) and raw_emojis_p.lower() in ("above", "below", "off"):
+            auto_emojis = raw_emojis_p.lower()
+        else:
+            auto_emojis = "off"
+        multi_color = (
+            bool(payload["multiColor"])
+            if "multiColor" in payload
+            else bool(job.get("multi_color", False))
+        )
         primary_color = payload.get("primaryColor") or job.get("primary_color")
         highlight_color = payload.get("highlightColor") or job.get("highlight_color")
         outline_color = payload.get("outlineColor") or job.get("outline_color")
@@ -342,6 +359,8 @@ def create_app(testing: bool = False) -> Flask:
                 font_size=font_size,
                 caption_mode=caption_mode,
                 outline_size=outline_size,
+                auto_emojis=auto_emojis,
+                multi_color=multi_color,
             )
 
         if is_sync:
@@ -563,6 +582,8 @@ def _start_processing_thread(app: Flask, job_id: str) -> None:
                     font_size=job.get("font_size"),
                     caption_mode=job.get("caption_mode"),
                     outline_size=job.get("outline_size"),
+                    auto_emojis=job.get("auto_emojis", "off"),
+                    multi_color=bool(job.get("multi_color", False)),
                 )
             except Exception as exc:  # noqa: BLE001
                 storage.update_status(job_id, status="failed", error=str(exc))

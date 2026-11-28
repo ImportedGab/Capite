@@ -16,6 +16,7 @@ import {
 import {
   type CaptionStyle,
   type CaptionModeOption,
+  type AutoEmojiOption,
   type FontWeightOption,
   type WeightTransitionOption,
   type FontStyleOption,
@@ -59,6 +60,8 @@ export function HeroSection() {
   const [customFont, setCustomFont] = useState<string | null>(null);
   const [fontSize, setFontSize] = useState<number>(100);
   const [captionMode, setCaptionMode] = useState<CaptionModeOption>("phrase");
+  const [autoEmojis, setAutoEmojis] = useState<AutoEmojiOption>("off");
+  const [multiColor, setMultiColor] = useState<boolean>(false);
   const [fontWeight, setFontWeight] = useState<FontWeightOption>("default");
   const [weightTransition, setWeightTransition] =
     useState<WeightTransitionOption>("none");
@@ -81,6 +84,8 @@ export function HeroSection() {
     setCustomFont(null);
     setFontSize(100);
     setCaptionMode("phrase");
+    setAutoEmojis("off");
+    setMultiColor(false);
     setFontWeight("default");
     setWeightTransition("none");
     setFontStyle("default");
@@ -124,6 +129,12 @@ export function HeroSection() {
     }
     if (captionMode !== "phrase") {
       formData.append("captionMode", captionMode);
+    }
+    if (autoEmojis !== "off") {
+      formData.append("autoEmojis", autoEmojis);
+    }
+    if (multiColor) {
+      formData.append("multiColor", "true");
     }
     if (fontWeight !== "default") {
       formData.append("fontWeight", fontWeight);
@@ -329,6 +340,10 @@ export function HeroSection() {
                           onFontSizeChange={setFontSize}
                           captionMode={captionMode}
                           onCaptionModeChange={setCaptionMode}
+                          autoEmojis={autoEmojis}
+                          onAutoEmojisChange={setAutoEmojis}
+                          multiColor={multiColor}
+                          onMultiColorChange={setMultiColor}
                           fontWeight={fontWeight}
                           onFontWeightChange={setFontWeight}
                           weightTransition={weightTransition}
@@ -362,6 +377,8 @@ export function HeroSection() {
                           customFont={customFont}
                           fontSize={fontSize}
                           captionMode={captionMode}
+                          autoEmojis={autoEmojis}
+                          multiColor={multiColor}
                           fontWeight={fontWeight}
                           weightTransition={weightTransition}
                           fontStyle={fontStyle}

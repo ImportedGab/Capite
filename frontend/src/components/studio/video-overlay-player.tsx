@@ -18,6 +18,7 @@ import type {
   TranscriptData,
   CaptionStyleConfig,
   CaptionModeOption,
+  AutoEmojiOption,
   AnimationType,
   TextCasingOption,
   FontWeightOption,
@@ -44,6 +45,8 @@ interface VideoOverlayPlayerProps {
   customFont: string | null;
   fontSize?: number;
   captionMode?: CaptionModeOption;
+  autoEmojis?: AutoEmojiOption;
+  multiColor?: boolean;
   fontWeight: FontWeightOption;
   primaryColor: string | null;
   highlightColor: string | null;
@@ -85,6 +88,8 @@ export function VideoOverlayPlayer({
   customFont,
   fontSize = 100,
   captionMode = "phrase",
+  autoEmojis = "off",
+  multiColor = false,
   fontWeight,
   primaryColor,
   highlightColor,
