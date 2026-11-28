@@ -67,6 +67,7 @@ export function HeroSection() {
   const [primaryColor, setPrimaryColor] = useState<string | null>(null);
   const [highlightColor, setHighlightColor] = useState<string | null>(null);
   const [outlineColor, setOutlineColor] = useState<string | null>(null);
+  const [outlineSize, setOutlineSize] = useState<number | null>(null);
   const [backgroundColor, setBackgroundColor] = useState<string | null>(null);
   const [captionPosition, setCaptionPosition] = useState(
     DEFAULT_CAPTION_POSITION,
@@ -87,6 +88,7 @@ export function HeroSection() {
     setPrimaryColor(null);
     setHighlightColor(null);
     setOutlineColor(null);
+    setOutlineSize(null);
     setBackgroundColor(null);
   };
 
@@ -143,6 +145,9 @@ export function HeroSection() {
     }
     if (outlineColor) {
       formData.append("outlineColor", outlineColor);
+    }
+    if (outlineSize !== null) {
+      formData.append("outlineSize", String(outlineSize));
     }
     if (backgroundColor) {
       formData.append("backgroundColor", backgroundColor);
@@ -338,6 +343,8 @@ export function HeroSection() {
                           onHighlightColorChange={setHighlightColor}
                           outlineColor={outlineColor}
                           onOutlineColorChange={setOutlineColor}
+                          outlineSize={outlineSize}
+                          onOutlineSizeChange={setOutlineSize}
                           backgroundColor={backgroundColor}
                           onBackgroundColorChange={setBackgroundColor}
                         />
@@ -362,6 +369,7 @@ export function HeroSection() {
                           customPrimaryColor={primaryColor}
                           customHighlightColor={highlightColor}
                           customOutlineColor={outlineColor}
+                          customOutlineSize={outlineSize}
                           customBackgroundColor={backgroundColor}
                         />
                       </div>

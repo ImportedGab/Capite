@@ -47,6 +47,8 @@ interface StyleMotionEditorProps {
   onChangeHighlightColor: (color: string | null) => void;
   outlineColor: string | null;
   onChangeOutlineColor: (color: string | null) => void;
+  outlineSize: number | null;
+  onChangeOutlineSize: (size: number | null) => void;
   backgroundColor: string | null;
   onChangeBackgroundColor: (color: string | null) => void;
   captionPosition: number;
@@ -87,6 +89,8 @@ export function StyleMotionEditor({
   onChangeHighlightColor,
   outlineColor,
   onChangeOutlineColor,
+  outlineSize,
+  onChangeOutlineSize,
   backgroundColor,
   onChangeBackgroundColor,
   captionPosition,
@@ -333,6 +337,49 @@ export function StyleMotionEditor({
           <Palette className="h-3.5 w-3.5 text-iris-400" />
           Color Palette
         </label>
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              onChangePrimaryColor("#FFFFFF");
+              onChangeHighlightColor("#FFFFFF");
+              onChangeOutlineColor("#000000");
+              onChangeOutlineSize(8);
+            }}
+            className="rounded-lg border border-gray-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-gray-800 hover:border-brand dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200"
+          >
+            White + Thick Black Outline
+          </button>
+          <span className="ml-1 text-[11px] text-ink-muted">Outline:</span>
+          {(
+            [
+              { label: "Default", value: null },
+              { label: "None", value: 0 },
+              { label: "Thin", value: 2 },
+              { label: "Medium", value: 5 },
+              { label: "Thick", value: 8 },
+              { label: "Heavy", value: 11 },
+            ] as const
+          ).map((opt) => (
+            <button
+              key={opt.label}
+              type="button"
+              onClick={() => {
+                onChangeOutlineSize(opt.value);
+                if (opt.value && opt.value > 0 && outlineColor?.toLowerCase() === "none") {
+                  onChangeOutlineColor("#000000");
+                }
+              }}
+              className={`rounded-md border px-2 py-0.5 text-[10px] font-medium transition-all ${
+                outlineSize === opt.value
+                  ? "border-brand bg-brand/15 text-brand font-semibold"
+                  : "border-gray-300 text-gray-600 hover:border-brand/50 dark:border-gray-700 dark:text-gray-400"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {/* Primary Text */}
           <div>

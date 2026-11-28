@@ -48,6 +48,7 @@ interface VideoOverlayPlayerProps {
   primaryColor: string | null;
   highlightColor: string | null;
   outlineColor: string | null;
+  outlineSize?: number | null;
   backgroundColor: string | null;
   captionPosition: number;
   textCasing: TextCasingOption;
@@ -88,6 +89,7 @@ export function VideoOverlayPlayer({
   primaryColor,
   highlightColor,
   outlineColor,
+  outlineSize = null,
   backgroundColor,
   captionPosition,
   textCasing,
@@ -176,11 +178,22 @@ export function VideoOverlayPlayer({
 
   // Outline shadow string for text
   const strokeColor = effectiveOutline || "#000000";
-  const textShadowStyle = `
-    -1.5px -1.5px 0 ${strokeColor},
-     1.5px -1.5px 0 ${strokeColor},
-    -1.5px  1.5px 0 ${strokeColor},
-     1.5px  1.5px 0 ${strokeColor},
+  const strokePx =
+    outlineSize !== null && outlineSize !== undefined
+      ? +(outlineSize * 0.4).toFixed(1)
+      : 1.5;
+  const textShadowStyle =
+    strokePx <= 0 || strokeColor.toLowerCase() === "none"
+      ? "0 3px 6px rgba(0,0,0,0.7)"
+      : `
+    -${strokePx}px -${strokePx}px 0 ${strokeColor},
+     ${strokePx}px -${strokePx}px 0 ${strokeColor},
+    -${strokePx}px  ${strokePx}px 0 ${strokeColor},
+     ${strokePx}px  ${strokePx}px 0 ${strokeColor},
+     0 -${strokePx}px 0 ${strokeColor},
+     0  ${strokePx}px 0 ${strokeColor},
+    -${strokePx}px  0 0 ${strokeColor},
+     ${strokePx}px  0 0 ${strokeColor},
      0 3px 6px rgba(0,0,0,0.7)
   `;
 
@@ -220,7 +233,7 @@ export function VideoOverlayPlayer({
             <div
               className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center font-bold tracking-wide max-w-[85%]"
               style={{
-                fontFamily: fontFam,
+                fontFamily: `"${fontFam}", "${styleConfig.fontNameFallback}", sans-serif`,
                 fontWeight: isBold ? 800 : 500,
                 fontSize: `calc(clamp(1.1rem, 2.2vw, 1.8rem) * ${(fontSize / 100).toFixed(2)})`,
                 lineHeight: 1.25,

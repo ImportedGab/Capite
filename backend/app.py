@@ -179,6 +179,13 @@ def create_app(testing: bool = False) -> Flask:
         primary_color = request.form.get("primaryColor") or None
         highlight_color = request.form.get("highlightColor") or None
         outline_color = request.form.get("outlineColor") or None
+        raw_outline_size = request.form.get("outlineSize")
+        outline_size: float | None = None
+        if raw_outline_size:
+            try:
+                outline_size = max(0.0, min(20.0, float(raw_outline_size)))
+            except (ValueError, TypeError):
+                outline_size = None
         background_color = request.form.get("backgroundColor") or None
 
         # --- Create job ---
@@ -199,6 +206,7 @@ def create_app(testing: bool = False) -> Flask:
             text_casing=text_casing,
             font_size=font_size,
             caption_mode=caption_mode,
+            outline_size=outline_size,
         )
 
         # --- Start background processing (skipped in test mode) ---
@@ -299,6 +307,15 @@ def create_app(testing: bool = False) -> Flask:
         primary_color = payload.get("primaryColor") or job.get("primary_color")
         highlight_color = payload.get("highlightColor") or job.get("highlight_color")
         outline_color = payload.get("outlineColor") or job.get("outline_color")
+        raw_outline_size = payload.get("outlineSize", job.get("outline_size"))
+        try:
+            outline_size = (
+                max(0.0, min(20.0, float(raw_outline_size)))
+                if raw_outline_size is not None
+                else None
+            )
+        except (ValueError, TypeError):
+            outline_size = None
         background_color = payload.get("backgroundColor") or job.get("background_color")
 
         is_sync = request.args.get("sync", "").lower() == "true" or app.config.get("TESTING", False)
@@ -324,6 +341,7 @@ def create_app(testing: bool = False) -> Flask:
                 text_casing=text_casing,
                 font_size=font_size,
                 caption_mode=caption_mode,
+                outline_size=outline_size,
             )
 
         if is_sync:
@@ -544,6 +562,7 @@ def _start_processing_thread(app: Flask, job_id: str) -> None:
                     text_casing=job.get("text_casing"),
                     font_size=job.get("font_size"),
                     caption_mode=job.get("caption_mode"),
+                    outline_size=job.get("outline_size"),
                 )
             except Exception as exc:  # noqa: BLE001
                 storage.update_status(job_id, status="failed", error=str(exc))

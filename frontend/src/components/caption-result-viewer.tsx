@@ -101,6 +101,7 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
   const [primaryColor, setPrimaryColor] = useState<string | null>(job.primaryColor || null);
   const [highlightColor, setHighlightColor] = useState<string | null>(job.highlightColor || null);
   const [outlineColor, setOutlineColor] = useState<string | null>(job.outlineColor || null);
+  const [outlineSize, setOutlineSize] = useState<number | null>(job.outlineSize ?? null);
   const [backgroundColor, setBackgroundColor] = useState<string | null>(job.backgroundColor || null);
   const [captionPosition, setCaptionPosition] = useState<number>(job.captionPosition || 10);
 
@@ -222,6 +223,7 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
       setPrimaryColor(null);
       setHighlightColor(null);
       setOutlineColor(null);
+      setOutlineSize(null);
       setBackgroundColor(null);
     }
     setHasUnsavedChanges(true);
@@ -241,6 +243,7 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
       setPrimaryColor(null);
       setHighlightColor(null);
       setOutlineColor(null);
+      setOutlineSize(null);
       setBackgroundColor(null);
       setCaptionPosition(job.captionPosition || 10);
     }
@@ -267,6 +270,7 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
         primaryColor,
         highlightColor,
         outlineColor,
+        outlineSize,
         backgroundColor,
       });
 
@@ -668,6 +672,7 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
               primaryColor={primaryColor}
               highlightColor={highlightColor}
               outlineColor={outlineColor}
+              outlineSize={outlineSize}
               backgroundColor={backgroundColor}
               captionPosition={captionPosition}
               textCasing={textCasing}
@@ -906,6 +911,11 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
                   outlineColor={outlineColor}
                   onChangeOutlineColor={(c) => {
                     setOutlineColor(c);
+                    setHasUnsavedChanges(true);
+                  }}
+                  outlineSize={outlineSize}
+                  onChangeOutlineSize={(s) => {
+                    setOutlineSize(s);
                     setHasUnsavedChanges(true);
                   }}
                   backgroundColor={backgroundColor}

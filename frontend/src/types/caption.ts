@@ -113,6 +113,7 @@ export interface CaptionJob {
   primaryColor?: string | null;
   highlightColor?: string | null;
   outlineColor?: string | null;
+  outlineSize?: number | null;
   backgroundColor?: string | null;
   status: CaptionJobStatus;
   progress: number;
@@ -173,6 +174,7 @@ export interface RerenderJobRequest {
   primaryColor?: string | null;
   highlightColor?: string | null;
   outlineColor?: string | null;
+  outlineSize?: number | null;
   backgroundColor?: string | null;
 }
 

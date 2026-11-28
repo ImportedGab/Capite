@@ -27,6 +27,7 @@ interface CaptionPreviewProps {
   customPrimaryColor?: string | null;
   customHighlightColor?: string | null;
   customOutlineColor?: string | null;
+  customOutlineSize?: number | null;
   customBackgroundColor?: string | null;
 }
 
@@ -96,6 +97,7 @@ export function CaptionPreview({
   customPrimaryColor,
   customHighlightColor,
   customOutlineColor,
+  customOutlineSize = null,
   customBackgroundColor,
 }: CaptionPreviewProps) {
   const screenRef = useRef<HTMLDivElement>(null);
@@ -220,9 +222,14 @@ export function CaptionPreview({
     };
   }, [clientYToPosition, onPositionChange]);
 
+  const resolvedOutlineSize =
+    customOutlineSize !== null && customOutlineSize !== undefined
+      ? +(customOutlineSize * 0.45).toFixed(1)
+      : style.previewOutlineSize;
+
   const outlineTextShadow = buildLibassTextShadow(
     activeOutlineColor,
-    style.previewOutlineSize,
+    resolvedOutlineSize,
     style.previewShadowDepth,
     style.animationType === "glow" || style.id === "cyberpunk",
     activeHighlightColor,
@@ -316,7 +323,7 @@ export function CaptionPreview({
               <span
                 className="pointer-events-none text-center leading-tight flex flex-wrap justify-center items-center gap-x-1.5 gap-y-1 max-w-[90%]"
                 style={{
-                  fontFamily: `${resolvedFontName}, ${style.fontNameFallback}, sans-serif`,
+                  fontFamily: `"${resolvedFontName}", "${style.fontNameFallback}", sans-serif`,
                   fontStyle: resolvedFontStyle,
                   fontSize: `${+(style.previewFontSize * (fontSize / 100)).toFixed(1)}px`,
                   letterSpacing: `${style.previewLetterSpacing}px`,

@@ -97,6 +97,7 @@ export async function submitCaptionJob(
     const primaryColor = formData.get("primaryColor") as string | null;
     const highlightColor = formData.get("highlightColor") as string | null;
     const outlineColor = formData.get("outlineColor") as string | null;
+    const outlineSize = formData.get("outlineSize") as string | null;
     const backgroundColor = formData.get("backgroundColor") as string | null;
 
     if (!file) {
@@ -145,6 +146,9 @@ export async function submitCaptionJob(
     }
     if (outlineColor) {
       backendFormData.append("outlineColor", outlineColor);
+    }
+    if (outlineSize) {
+      backendFormData.append("outlineSize", outlineSize);
     }
     if (backgroundColor) {
       backendFormData.append("backgroundColor", backgroundColor);

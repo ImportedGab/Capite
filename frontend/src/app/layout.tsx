@@ -111,6 +111,18 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${jakarta.variable} ${instrument.variable} ${mono.variable}`}
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Bebas+Neue&family=Cinzel:wght@400;700;900&family=Inter:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:ital,wght@0,300..800;1,300..800&family=Montserrat:ital,wght@0,300..900;1,300..900&family=Orbitron:wght@500;700;900&family=Outfit:wght@300..900&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=Poppins:ital,wght@0,300..900;1,300..900&family=Rubik:ital,wght@0,400..900;1,400..900&family=Space+Grotesk:wght@400..700&family=Syne:wght@400;600;700;800&display=swap"
+        />
+      </head>
       <body className="antialiased">
         <ThemeProvider
           attribute="class"

@@ -48,6 +48,8 @@ interface CaptionStylePickerProps {
   onHighlightColorChange?: (color: string | null) => void;
   outlineColor?: string | null;
   onOutlineColorChange?: (color: string | null) => void;
+  outlineSize?: number | null;
+  onOutlineSizeChange?: (size: number | null) => void;
   backgroundColor?: string | null;
   onBackgroundColorChange?: (color: string | null) => void;
 }
@@ -154,6 +156,12 @@ const POPULAR_BACKGROUND_COLORS = [
 
 const QUICK_PALETTES = [
   {
+    name: "Black Outline",
+    primary: "#FFFFFF",
+    highlight: "#FFFFFF",
+    outline: "#000000",
+  },
+  {
     name: "Crimson Pop",
     primary: "#FFFFFF",
     highlight: "#E11D48",
@@ -226,6 +234,8 @@ export function CaptionStylePicker({
   onHighlightColorChange,
   outlineColor = null,
   onOutlineColorChange,
+  outlineSize = null,
+  onOutlineSizeChange,
   backgroundColor = null,
   onBackgroundColorChange,
 }: CaptionStylePickerProps) {
@@ -262,6 +272,7 @@ export function CaptionStylePicker({
     primaryColor !== null ||
     highlightColor !== null ||
     outlineColor !== null ||
+    outlineSize !== null ||
     backgroundColor !== null;
   const isCustomized = isTypographyCustomized || isColorCustomized;
 
@@ -279,6 +290,7 @@ export function CaptionStylePicker({
     onPrimaryColorChange?.(null);
     onHighlightColorChange?.(null);
     onOutlineColorChange?.(null);
+    onOutlineSizeChange?.(null);
     onBackgroundColorChange?.(null);
   };
 
@@ -482,7 +494,7 @@ export function CaptionStylePicker({
                         ? "border-brand bg-brand/15 text-brand font-semibold"
                         : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
                     )}
-                    style={{ fontFamily: font.family }}
+                    style={{ fontFamily: `"${font.family}", sans-serif` }}
                   >
                     <span>{font.name}</span>
                   </button>
@@ -896,6 +908,40 @@ export function CaptionStylePicker({
                   />
                 </label>
               </div>
+            </div>
+
+            {/* Outline Thickness Presets */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <span className="text-[11px] text-muted-foreground mr-1">Thickness:</span>
+              {(
+                [
+                  { label: "Default", value: null },
+                  { label: "None", value: 0 },
+                  { label: "Thin", value: 2 },
+                  { label: "Medium", value: 5 },
+                  { label: "Thick", value: 8 },
+                  { label: "Heavy", value: 11 },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => {
+                    onOutlineSizeChange?.(opt.value);
+                    if (opt.value && opt.value > 0 && effectiveOutline.toLowerCase() === "none") {
+                      onOutlineColorChange?.("#000000");
+                    }
+                  }}
+                  className={cn(
+                    "rounded-md px-2 py-0.5 text-[10px] font-medium border transition-all cursor-pointer",
+                    outlineSize === opt.value
+                      ? "border-brand bg-brand/15 text-brand font-semibold"
+                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                  )}
+                >
+                  {opt.label}
+                </button>
+              ))}
             </div>
 
             <div className="flex flex-wrap gap-1.5">

@@ -43,6 +43,7 @@ def generate_ass(
     text_casing: str | None = None,
     font_size: int | None = None,
     caption_mode: str | None = None,
+    outline_size: float | None = None,
 ) -> bool:
     """Generate an ASS subtitle file with styled word-by-word animations.
 
@@ -307,7 +308,12 @@ def generate_ass(
             new_style.shadow = 0
             new_style.shadowcolor = pysubs2.Color(0, 0, 0, 255)
         else:
-            new_style.outline = round(style_config.outline_size * font_scale * dimension_scale, 1)
+            effective_outline = (
+                max(0.0, min(20.0, float(outline_size)))
+                if outline_size is not None
+                else style_config.outline_size
+            )
+            new_style.outline = round(effective_outline * font_scale * dimension_scale, 1)
             new_style.outlinecolor = _parse_ass_color(style_config.outline_color)
             new_style.shadow = round(style_config.shadow_depth * font_scale * dimension_scale, 1)
             new_style.shadowcolor = _parse_ass_color(style_config.shadow_color)

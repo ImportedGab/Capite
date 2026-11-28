@@ -146,6 +146,7 @@ def generate_ass_from_transcript(
     text_casing: str | None = None,
     font_size: int | None = None,
     caption_mode: str | None = None,
+    outline_size: float | None = None,
 ) -> bool:
     """Generate an ASS subtitle file from a transcript dict.
 
@@ -175,6 +176,7 @@ def generate_ass_from_transcript(
         text_casing=text_casing,
         font_size=font_size,
         caption_mode=caption_mode,
+        outline_size=outline_size,
     )
 
 
@@ -293,6 +295,7 @@ def process_caption_job(
     text_casing: str | None = None,
     font_size: int | None = None,
     caption_mode: str | None = None,
+    outline_size: float | None = None,
 ) -> None:
     """Run the full captioning pipeline for a job.
 
@@ -369,6 +372,7 @@ def process_caption_job(
             text_casing=text_casing,
             font_size=font_size,
             caption_mode=caption_mode,
+            outline_size=outline_size,
         )
 
         # Also persist ASS file in output dir for downloading/exporting
@@ -424,6 +428,7 @@ def rerender_caption_job(
     text_casing: str | None = None,
     font_size: int | None = None,
     caption_mode: str | None = None,
+    outline_size: float | None = None,
 ) -> bool:
     """Re-render an existing job's video with updated transcript and/or styles."""
     job = storage.get_job(job_id)
@@ -464,6 +469,7 @@ def rerender_caption_job(
     final_casing = text_casing if text_casing is not None else job.get("text_casing")
     final_font_size = font_size if font_size is not None else job.get("font_size", 100)
     final_caption_mode = caption_mode if caption_mode is not None else job.get("caption_mode", "phrase")
+    final_outline_size = outline_size if outline_size is not None else job.get("outline_size")
 
     # Probe video for dimensions & duration
     width, height, duration = probe_video(video_path)
@@ -501,6 +507,7 @@ def rerender_caption_job(
         text_casing=final_casing,
         font_size=final_font_size,
         caption_mode=final_caption_mode,
+        outline_size=final_outline_size,
     )
 
     storage.update_status(job_id, phase="finalizing", progress=90)
@@ -524,6 +531,7 @@ def rerender_caption_job(
         text_casing=final_casing,
         font_size=final_font_size,
         caption_mode=final_caption_mode,
+        outline_size=final_outline_size,
         transcript=transcript,
     )
     storage.update_status(
