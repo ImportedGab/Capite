@@ -17,6 +17,7 @@ import { CAPTION_STYLES, CAPTION_STYLE_CONFIGS } from "~/lib/caption-styles";
 import {
   type CaptionStyle,
   type CaptionCategory,
+  type CaptionModeOption,
   type FontWeightOption,
   type WeightTransitionOption,
   type FontStyleOption,
@@ -29,6 +30,10 @@ interface CaptionStylePickerProps {
   onStyleChange: (style: CaptionStyle) => void;
   customFont?: string | null;
   onFontChange?: (font: string | null) => void;
+  fontSize?: number;
+  onFontSizeChange?: (size: number) => void;
+  captionMode?: CaptionModeOption;
+  onCaptionModeChange?: (mode: CaptionModeOption) => void;
   fontWeight?: FontWeightOption;
   onFontWeightChange?: (weight: FontWeightOption) => void;
   weightTransition?: WeightTransitionOption;
@@ -203,6 +208,10 @@ export function CaptionStylePicker({
   onStyleChange,
   customFont = null,
   onFontChange,
+  fontSize = 100,
+  onFontSizeChange,
+  captionMode = "phrase",
+  onCaptionModeChange,
   fontWeight = "default",
   onFontWeightChange,
   weightTransition = "none",
@@ -243,6 +252,8 @@ export function CaptionStylePicker({
 
   const isTypographyCustomized =
     customFont !== null ||
+    fontSize !== 100 ||
+    captionMode !== "phrase" ||
     fontWeight !== "default" ||
     weightTransition !== "none" ||
     fontStyle !== "default" ||
@@ -256,6 +267,8 @@ export function CaptionStylePicker({
 
   const handleResetTypography = () => {
     onFontChange?.(null);
+    onFontSizeChange?.(100);
+    onCaptionModeChange?.("phrase");
     onFontWeightChange?.("default");
     onWeightTransitionChange?.("none");
     onFontStyleChange?.("default");
@@ -475,6 +488,75 @@ export function CaptionStylePicker({
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Font Size Slider */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-foreground">Font Size</span>
+              <span className="font-mono text-[11px] font-semibold text-brand">
+                {fontSize}%
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min={50}
+                max={200}
+                step={5}
+                value={fontSize}
+                onChange={(e) => onFontSizeChange?.(Number(e.target.value))}
+                className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-border accent-brand"
+                aria-label="Caption font size"
+              />
+              <div className="flex items-center gap-1">
+                {[75, 100, 125, 150].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onFontSizeChange?.(preset)}
+                    className={cn(
+                      "rounded-md px-1.5 py-0.5 text-[10px] font-medium border transition-all cursor-pointer",
+                      fontSize === preset
+                        ? "border-brand bg-brand/15 text-brand font-semibold"
+                        : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                    )}
+                  >
+                    {preset}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Caption Display Mode */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-foreground">Caption Display</span>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(
+                [
+                  { id: "phrase" as const, label: "Multi-word Phrase", hint: "Full line with active highlight" },
+                  { id: "word" as const, label: "One Word at a Time", hint: "Shows only the word spoken" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onCaptionModeChange?.(opt.id)}
+                  className={cn(
+                    "flex flex-col items-start rounded-lg px-2.5 py-1.5 text-left border transition-all cursor-pointer",
+                    captionMode === opt.id
+                      ? "border-brand bg-brand/15 text-brand font-semibold"
+                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                  )}
+                >
+                  <span className="text-[11px] font-semibold">{opt.label}</span>
+                  <span className="text-[10px] opacity-75 font-normal">{opt.hint}</span>
+                </button>
+              ))}
             </div>
           </div>
 

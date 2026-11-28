@@ -16,6 +16,7 @@ import {
 } from "~/lib/caption-styles";
 import {
   type CaptionStyle,
+  type CaptionModeOption,
   type AnimationType,
   type FontWeightOption,
   type FontStyleOption,
@@ -30,6 +31,10 @@ interface StyleMotionEditorProps {
   onChangeAnimationType: (anim: AnimationType) => void;
   customFont: string | null;
   onChangeFont: (font: string | null) => void;
+  fontSize: number;
+  onChangeFontSize: (size: number) => void;
+  captionMode: CaptionModeOption;
+  onChangeCaptionMode: (mode: CaptionModeOption) => void;
   fontWeight: FontWeightOption;
   onChangeFontWeight: (weight: FontWeightOption) => void;
   fontStyle: FontStyleOption;
@@ -66,6 +71,10 @@ export function StyleMotionEditor({
   onChangeAnimationType,
   customFont,
   onChangeFont,
+  fontSize,
+  onChangeFontSize,
+  captionMode,
+  onChangeCaptionMode,
   fontWeight,
   onChangeFontWeight,
   fontStyle,
@@ -212,6 +221,74 @@ export function StyleMotionEditor({
               <option value="original">Original As-Spoken</option>
               <option value="default">Style Default</option>
             </select>
+          </div>
+
+          {/* Font Size */}
+          <div className="sm:col-span-2">
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-[11px] font-medium text-ink-muted">
+                Font Size
+              </label>
+              <span className="font-mono text-[11px] font-semibold text-brand">
+                {fontSize}%
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min={50}
+                max={200}
+                step={5}
+                value={fontSize}
+                onChange={(e) => onChangeFontSize(Number(e.target.value))}
+                className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-gray-200 accent-brand dark:bg-gray-700"
+                aria-label="Caption font size"
+              />
+              <div className="flex items-center gap-1">
+                {[75, 100, 125, 150].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onChangeFontSize(preset)}
+                    className={`rounded-md border px-1.5 py-0.5 text-[10px] font-medium transition-all ${
+                      fontSize === preset
+                        ? "border-brand bg-brand/15 text-brand font-semibold"
+                        : "border-gray-300 text-gray-500 hover:border-brand/50 hover:text-gray-900 dark:border-gray-700 dark:text-gray-400 dark:hover:text-white"
+                    }`}
+                  >
+                    {preset}%
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Caption Display Mode */}
+          <div className="sm:col-span-2">
+            <label className="mb-1 block text-[11px] font-medium text-ink-muted">
+              Caption Display
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: "phrase" as const, label: "Multi-word Phrase" },
+                  { id: "word" as const, label: "One Word at a Time" },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangeCaptionMode(opt.id)}
+                  className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-all ${
+                    captionMode === opt.id
+                      ? "border-brand bg-brand/15 text-brand"
+                      : "border-gray-300 bg-white text-gray-700 hover:border-brand/50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Font Weight */}

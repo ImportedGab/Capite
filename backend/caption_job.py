@@ -13,12 +13,36 @@ import logging
 import os
 import shutil
 import subprocess
+import threading
 import time
 
 logger = logging.getLogger(__name__)
 
 # Default Whisper model size; override via env var to trade speed vs accuracy.
 _WHISPER_MODEL_SIZE = os.environ.get("WHISPER_MODEL_SIZE", "base")
+_WHISPER_DEVICE = os.environ.get("WHISPER_DEVICE", "cpu")
+_WHISPER_CPU_THREADS = int(os.environ.get("WHISPER_CPU_THREADS", "8"))
+_VIDEO_ENCODER = os.environ.get("CAPITE_VIDEO_ENCODER", "auto").lower()
+
+_whisper_model_lock = threading.Lock()
+_whisper_model_cache = None
+
+
+def _get_whisper_model():
+    """Return a cached faster-whisper WhisperModel instance."""
+    global _whisper_model_cache
+    if _whisper_model_cache is None:
+        with _whisper_model_lock:
+            if _whisper_model_cache is None:
+                from faster_whisper import WhisperModel  # type: ignore[import]
+
+                _whisper_model_cache = WhisperModel(
+                    _WHISPER_MODEL_SIZE,
+                    device=_WHISPER_DEVICE,
+                    compute_type="int8",
+                    cpu_threads=_WHISPER_CPU_THREADS,
+                )
+    return _whisper_model_cache
 
 
 # ---------------------------------------------------------------------------
@@ -77,12 +101,12 @@ def transcribe_audio(video_path: str) -> dict:
     The model size is controlled by the ``WHISPER_MODEL_SIZE`` environment
     variable (default: "base").
     """
-    # Import here so tests can mock at the module level without importing
-    # faster-whisper at module load time (it is a heavy optional dependency).
-    from faster_whisper import WhisperModel  # type: ignore[import]
-
-    model = WhisperModel(_WHISPER_MODEL_SIZE, compute_type="int8")
-    segments_iter, info = model.transcribe(video_path, word_timestamps=True)
+    model = _get_whisper_model()
+    segments_iter, info = model.transcribe(
+        video_path,
+        word_timestamps=True,
+        vad_filter=True,
+    )
 
     segments = []
     for seg in segments_iter:
@@ -120,6 +144,8 @@ def generate_ass_from_transcript(
     background_color: str | None = None,
     font_style: str | None = None,
     text_casing: str | None = None,
+    font_size: int | None = None,
+    caption_mode: str | None = None,
 ) -> bool:
     """Generate an ASS subtitle file from a transcript dict.
 
@@ -147,6 +173,8 @@ def generate_ass_from_transcript(
         background_color=background_color,
         font_style=font_style,
         text_casing=text_casing,
+        font_size=font_size,
+        caption_mode=caption_mode,
     )
 
 
@@ -201,19 +229,39 @@ def burn_subtitles(video_path: str, ass_path: str, output_path: str) -> bool:
     _check_ass_filter_available()
 
     escaped_ass = _escape_ffmpeg_filter_path(ass_path)
-    cmd = [
+    base_cmd = [
         "ffmpeg",
         "-y",
         "-i", video_path,
         "-vf", f"ass='{escaped_ass}'",
+    ]
+    nvenc_cmd = base_cmd + [
+        "-c:v", "h264_nvenc",
+        "-preset", "p4",
+        "-cq", "19",
+        "-pix_fmt", "yuv420p",
+        "-c:a", "copy",
+        output_path,
+    ]
+    cpu_cmd = base_cmd + [
         "-c:v", "libx264",
         "-preset", "veryfast",
         "-crf", "18",
         "-c:a", "copy",
         output_path,
     ]
+
+    if _VIDEO_ENCODER != "cpu":
+        try:
+            subprocess.run(nvenc_cmd, capture_output=True, text=True, check=True)
+            return True
+        except FileNotFoundError as exc:
+            raise RuntimeError("ffmpeg not found; please install ffmpeg") from exc
+        except subprocess.CalledProcessError as exc:
+            logger.warning("h264_nvenc failed, falling back to libx264: %s", exc.stderr[-200:])
+
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        result = subprocess.run(cpu_cmd, capture_output=True, text=True, check=True)
     except FileNotFoundError as exc:
         raise RuntimeError("ffmpeg not found; please install ffmpeg") from exc
     except subprocess.CalledProcessError as exc:
@@ -243,6 +291,8 @@ def process_caption_job(
     background_color: str | None = None,
     font_style: str | None = None,
     text_casing: str | None = None,
+    font_size: int | None = None,
+    caption_mode: str | None = None,
 ) -> None:
     """Run the full captioning pipeline for a job.
 
@@ -317,6 +367,8 @@ def process_caption_job(
             background_color=background_color,
             font_style=font_style,
             text_casing=text_casing,
+            font_size=font_size,
+            caption_mode=caption_mode,
         )
 
         # Also persist ASS file in output dir for downloading/exporting
@@ -370,6 +422,8 @@ def rerender_caption_job(
     background_color: str | None = None,
     font_style: str | None = None,
     text_casing: str | None = None,
+    font_size: int | None = None,
+    caption_mode: str | None = None,
 ) -> bool:
     """Re-render an existing job's video with updated transcript and/or styles."""
     job = storage.get_job(job_id)
@@ -408,6 +462,8 @@ def rerender_caption_job(
     final_bg = background_color if background_color is not None else job.get("background_color")
     final_font_style = font_style if font_style is not None else job.get("font_style")
     final_casing = text_casing if text_casing is not None else job.get("text_casing")
+    final_font_size = font_size if font_size is not None else job.get("font_size", 100)
+    final_caption_mode = caption_mode if caption_mode is not None else job.get("caption_mode", "phrase")
 
     # Probe video for dimensions & duration
     width, height, duration = probe_video(video_path)
@@ -443,6 +499,8 @@ def rerender_caption_job(
         background_color=final_bg,
         font_style=final_font_style,
         text_casing=final_casing,
+        font_size=final_font_size,
+        caption_mode=final_caption_mode,
     )
 
     storage.update_status(job_id, phase="finalizing", progress=90)
@@ -464,6 +522,8 @@ def rerender_caption_job(
         background_color=final_bg,
         font_style=final_font_style,
         text_casing=final_casing,
+        font_size=final_font_size,
+        caption_mode=final_caption_mode,
         transcript=transcript,
     )
     storage.update_status(

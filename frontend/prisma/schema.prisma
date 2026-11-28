@@ -16,6 +16,8 @@ model CaptionJob {
   captionStyle     String   @default("hormozi")
   captionPosition  Int      @default(10)
   customFont       String?
+  fontSize         Int?
+  captionMode      String?
   fontWeight       String?
   weightTransition String?
   fontStyle        String?

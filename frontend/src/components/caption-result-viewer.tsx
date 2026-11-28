@@ -46,6 +46,7 @@ import { formatDuration, formatBytes } from "~/lib/utils";
 import type {
   CaptionJob,
   CaptionStyle,
+  CaptionModeOption,
   AnimationType,
   FontWeightOption,
   FontStyleOption,
@@ -84,6 +85,10 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     CAPTION_STYLE_CONFIGS[job.captionStyle]?.animationType || "pop"
   );
   const [customFont, setCustomFont] = useState<string | null>(job.customFont || null);
+  const [fontSize, setFontSize] = useState<number>(job.fontSize || 100);
+  const [captionMode, setCaptionMode] = useState<CaptionModeOption>(
+    job.captionMode || "phrase"
+  );
   const [fontWeight, setFontWeight] = useState<FontWeightOption>(
     (job.fontWeight as FontWeightOption) || "default"
   );
@@ -228,6 +233,8 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     if (origConfig) {
       setAnimationType(origConfig.animationType);
       setCustomFont(null);
+      setFontSize(100);
+      setCaptionMode("phrase");
       setFontWeight("default");
       setFontStyle("default");
       setTextCasing("default");
@@ -252,6 +259,8 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
         captionStyle: selectedStyle,
         captionPosition,
         customFont,
+        fontSize,
+        captionMode,
         fontWeight,
         fontStyle,
         textCasing,
@@ -653,6 +662,8 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
               styleConfig={currentStyleConfig}
               animationType={animationType}
               customFont={customFont}
+              fontSize={fontSize}
+              captionMode={captionMode}
               fontWeight={fontWeight}
               primaryColor={primaryColor}
               highlightColor={highlightColor}
@@ -855,6 +866,16 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
                   customFont={customFont}
                   onChangeFont={(f) => {
                     setCustomFont(f);
+                    setHasUnsavedChanges(true);
+                  }}
+                  fontSize={fontSize}
+                  onChangeFontSize={(s) => {
+                    setFontSize(s);
+                    setHasUnsavedChanges(true);
+                  }}
+                  captionMode={captionMode}
+                  onChangeCaptionMode={(m) => {
+                    setCaptionMode(m);
                     setHasUnsavedChanges(true);
                   }}
                   fontWeight={fontWeight}

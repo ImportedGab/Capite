@@ -6,6 +6,7 @@ import { cn } from "~/lib/utils";
 import { CAPTION_POSITION_MIN, CAPTION_POSITION_MAX } from "~/lib/caption-styles";
 import type {
   CaptionStyleConfig,
+  CaptionModeOption,
   FontWeightOption,
   WeightTransitionOption,
   FontStyleOption,
@@ -17,6 +18,8 @@ interface CaptionPreviewProps {
   position: number;
   onPositionChange: (position: number) => void;
   customFont?: string | null;
+  fontSize?: number;
+  captionMode?: CaptionModeOption;
   fontWeight?: FontWeightOption | null;
   weightTransition?: WeightTransitionOption | null;
   fontStyle?: FontStyleOption | null;
@@ -84,6 +87,8 @@ export function CaptionPreview({
   position,
   onPositionChange,
   customFont,
+  fontSize = 100,
+  captionMode = "phrase",
   fontWeight,
   weightTransition = "none",
   fontStyle,
@@ -313,11 +318,14 @@ export function CaptionPreview({
                 style={{
                   fontFamily: `${resolvedFontName}, ${style.fontNameFallback}, sans-serif`,
                   fontStyle: resolvedFontStyle,
-                  fontSize: `${style.previewFontSize}px`,
+                  fontSize: `${+(style.previewFontSize * (fontSize / 100)).toFixed(1)}px`,
                   letterSpacing: `${style.previewLetterSpacing}px`,
                 }}
               >
-                {words.map((word, i) => {
+                {(captionMode === "word"
+                  ? [{ word: words[activeWordIndex] ?? words[0] ?? "", i: activeWordIndex }]
+                  : words.map((word, i) => ({ word, i }))
+                ).map(({ word, i }) => {
                   const isActive = i === activeWordIndex;
                   const displayWord = formatWordCasing(word);
 

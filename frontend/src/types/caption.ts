@@ -32,6 +32,7 @@ export type AnimationType = "highlight" | "karaoke" | "scale" | "bounce" | "pop"
 export type CaptionCategory = "all" | "trending" | "clean-tech" | "editorial-film" | "pop-expressive";
 
 export type FontWeightOption = "default" | "light" | "regular" | "medium" | "bold" | "extra-bold";
+export type CaptionModeOption = "phrase" | "word";
 export type WeightTransitionOption = "none" | "light-to-bold" | "bold-to-light";
 export type FontStyleOption = "default" | "normal" | "italic";
 export type TextCasingOption = "default" | "uppercase" | "title" | "original";
@@ -47,6 +48,7 @@ export const TOP_CAPTION_FONTS: FontOption[] = [
   { name: "Inter", family: "Inter", category: "sans", popularIn: "Ali Abdaal, Tech, Productivity" },
   { name: "Plus Jakarta Sans", family: "Plus Jakarta Sans", category: "sans", popularIn: "DOAC Podcast, Modern Brands" },
   { name: "Montserrat", family: "Montserrat", category: "sans", popularIn: "Alex Hormozi, Business Reels" },
+  { name: "Arial Black", family: "Arial Black", category: "sans", popularIn: "TikTok Heavy Outline, Bold Shorts" },
   { name: "Bebas Neue", family: "Bebas Neue", category: "display", popularIn: "MrBeast, High Energy" },
   { name: "Syne", family: "Syne", category: "sans", popularIn: "Vox, Video Essays, Journalism" },
   { name: "Playfair Display", family: "Playfair Display", category: "serif", popularIn: "Iman Gadzhi, Luxury, Finance" },
@@ -102,6 +104,8 @@ export interface CaptionJob {
   captionStyle: CaptionStyle;
   captionPosition: number;
   customFont: string | null;
+  fontSize?: number | null;
+  captionMode?: CaptionModeOption | null;
   fontWeight: string | null;
   weightTransition: string | null;
   fontStyle?: FontStyleOption | null;
@@ -160,6 +164,8 @@ export interface RerenderJobRequest {
   captionStyle: CaptionStyle;
   captionPosition: number;
   customFont?: string | null;
+  fontSize?: number | null;
+  captionMode?: CaptionModeOption | null;
   fontWeight?: string | null;
   weightTransition?: string | null;
   fontStyle?: FontStyleOption | null;

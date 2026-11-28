@@ -15,6 +15,7 @@ import {
 } from "~/lib/caption-styles";
 import {
   type CaptionStyle,
+  type CaptionModeOption,
   type FontWeightOption,
   type WeightTransitionOption,
   type FontStyleOption,
@@ -56,6 +57,8 @@ export function HeroSection() {
   const [selectedStyle, setSelectedStyle] =
     useState<CaptionStyle>(DEFAULT_CAPTION_STYLE);
   const [customFont, setCustomFont] = useState<string | null>(null);
+  const [fontSize, setFontSize] = useState<number>(100);
+  const [captionMode, setCaptionMode] = useState<CaptionModeOption>("phrase");
   const [fontWeight, setFontWeight] = useState<FontWeightOption>("default");
   const [weightTransition, setWeightTransition] =
     useState<WeightTransitionOption>("none");
@@ -75,6 +78,8 @@ export function HeroSection() {
   const handleStyleChange = (newStyle: CaptionStyle) => {
     setSelectedStyle(newStyle);
     setCustomFont(null);
+    setFontSize(100);
+    setCaptionMode("phrase");
     setFontWeight("default");
     setWeightTransition("none");
     setFontStyle("default");
@@ -111,6 +116,12 @@ export function HeroSection() {
     formData.append("durationSeconds", String(fileDuration));
     if (customFont) {
       formData.append("customFont", customFont);
+    }
+    if (fontSize !== 100) {
+      formData.append("fontSize", String(fontSize));
+    }
+    if (captionMode !== "phrase") {
+      formData.append("captionMode", captionMode);
     }
     if (fontWeight !== "default") {
       formData.append("fontWeight", fontWeight);
@@ -309,6 +320,10 @@ export function HeroSection() {
                           onStyleChange={handleStyleChange}
                           customFont={customFont}
                           onFontChange={setCustomFont}
+                          fontSize={fontSize}
+                          onFontSizeChange={setFontSize}
+                          captionMode={captionMode}
+                          onCaptionModeChange={setCaptionMode}
                           fontWeight={fontWeight}
                           onFontWeightChange={setFontWeight}
                           weightTransition={weightTransition}
@@ -338,6 +353,8 @@ export function HeroSection() {
                           position={captionPosition}
                           onPositionChange={setCaptionPosition}
                           customFont={customFont}
+                          fontSize={fontSize}
+                          captionMode={captionMode}
                           fontWeight={fontWeight}
                           weightTransition={weightTransition}
                           fontStyle={fontStyle}

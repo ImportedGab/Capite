@@ -17,6 +17,7 @@ import {
 import type {
   TranscriptData,
   CaptionStyleConfig,
+  CaptionModeOption,
   AnimationType,
   TextCasingOption,
   FontWeightOption,
@@ -41,6 +42,8 @@ interface VideoOverlayPlayerProps {
   styleConfig: CaptionStyleConfig;
   animationType: AnimationType;
   customFont: string | null;
+  fontSize?: number;
+  captionMode?: CaptionModeOption;
   fontWeight: FontWeightOption;
   primaryColor: string | null;
   highlightColor: string | null;
@@ -79,6 +82,8 @@ export function VideoOverlayPlayer({
   styleConfig,
   animationType,
   customFont,
+  fontSize = 100,
+  captionMode = "phrase",
   fontWeight,
   primaryColor,
   highlightColor,
@@ -217,7 +222,7 @@ export function VideoOverlayPlayer({
               style={{
                 fontFamily: fontFam,
                 fontWeight: isBold ? 800 : 500,
-                fontSize: "clamp(1.1rem, 2.2vw, 1.8rem)",
+                fontSize: `calc(clamp(1.1rem, 2.2vw, 1.8rem) * ${(fontSize / 100).toFixed(2)})`,
                 lineHeight: 1.25,
                 textShadow: textShadowStyle,
               }}
@@ -232,16 +237,20 @@ export function VideoOverlayPlayer({
                   );
                 }
 
-                // Show only a 4-5 word window around active word to prevent massive text blocks
+                // Show either 1 active word or a 4-5 word window around active word
                 const currentIdx =
                   activeWordIndex !== undefined && activeWordIndex >= 0 ? activeWordIndex : 0;
-                const windowSize = 5;
-                let startIdx = Math.max(0, currentIdx - 2);
-                const endIdx = Math.min(words.length, startIdx + windowSize);
-                if (endIdx - startIdx < windowSize) {
-                  startIdx = Math.max(0, endIdx - windowSize);
+                let startIdx = currentIdx;
+                let visibleWordSlice = words.slice(currentIdx, currentIdx + 1);
+                if (captionMode !== "word") {
+                  const windowSize = 5;
+                  startIdx = Math.max(0, currentIdx - 2);
+                  const endIdx = Math.min(words.length, startIdx + windowSize);
+                  if (endIdx - startIdx < windowSize) {
+                    startIdx = Math.max(0, endIdx - windowSize);
+                  }
+                  visibleWordSlice = words.slice(startIdx, endIdx);
                 }
-                const visibleWordSlice = words.slice(startIdx, endIdx);
 
                 return visibleWordSlice.map((w, sliceIdx) => {
                   const actualIdx = startIdx + sliceIdx;

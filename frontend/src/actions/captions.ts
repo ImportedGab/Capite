@@ -8,6 +8,7 @@ import type {
   CaptionPhase,
   CaptionStyle,
   BackendStatusResponse,
+  CaptionModeOption,
   FontStyleOption,
   TextCasingOption,
   TranscriptData,
@@ -23,6 +24,8 @@ function mapPrismaJobToType(job: {
   captionStyle: string;
   captionPosition: number;
   customFont?: string | null;
+  fontSize?: number | null;
+  captionMode?: string | null;
   fontWeight?: string | null;
   weightTransition?: string | null;
   fontStyle?: string | null;
@@ -51,6 +54,8 @@ function mapPrismaJobToType(job: {
     captionStyle: job.captionStyle as CaptionStyle,
     captionPosition: job.captionPosition,
     customFont: job.customFont ?? null,
+    fontSize: job.fontSize ?? 100,
+    captionMode: (job.captionMode as CaptionModeOption) ?? "phrase",
     fontWeight: job.fontWeight ?? null,
     weightTransition: job.weightTransition ?? null,
     fontStyle: (job.fontStyle as FontStyleOption) ?? null,
@@ -83,6 +88,8 @@ export async function submitCaptionJob(
     const captionPosition = formData.get("captionPosition") as string | null;
     const durationSeconds = formData.get("durationSeconds") as string | null;
     const customFont = formData.get("customFont") as string | null;
+    const fontSize = formData.get("fontSize") as string | null;
+    const captionMode = formData.get("captionMode") as string | null;
     const fontWeight = formData.get("fontWeight") as string | null;
     const weightTransition = formData.get("weightTransition") as string | null;
     const fontStyle = formData.get("fontStyle") as string | null;
@@ -111,6 +118,12 @@ export async function submitCaptionJob(
     }
     if (customFont) {
       backendFormData.append("customFont", customFont);
+    }
+    if (fontSize) {
+      backendFormData.append("fontSize", fontSize);
+    }
+    if (captionMode) {
+      backendFormData.append("captionMode", captionMode);
     }
     if (fontWeight) {
       backendFormData.append("fontWeight", fontWeight);
@@ -157,6 +170,8 @@ export async function submitCaptionJob(
         captionStyle,
         captionPosition: parseInt(captionPosition, 10),
         customFont: customFont || null,
+        fontSize: fontSize ? parseInt(fontSize, 10) : null,
+        captionMode: captionMode || "phrase",
         fontWeight: fontWeight || null,
         weightTransition: weightTransition || null,
         fontStyle: fontStyle || null,
@@ -290,6 +305,8 @@ export async function rerenderCaptionJob(
         captionStyle: payload.captionStyle,
         captionPosition: payload.captionPosition,
         customFont: payload.customFont || null,
+        fontSize: payload.fontSize ?? 100,
+        captionMode: payload.captionMode || "phrase",
         fontWeight: payload.fontWeight || null,
         weightTransition: payload.weightTransition || null,
         fontStyle: payload.fontStyle || null,

@@ -41,6 +41,8 @@ def generate_ass(
     background_color: str | None = None,
     font_style: str | None = None,
     text_casing: str | None = None,
+    font_size: int | None = None,
+    caption_mode: str | None = None,
 ) -> bool:
     """Generate an ASS subtitle file with styled word-by-word animations.
 
@@ -134,76 +136,92 @@ def generate_ass(
     # ------------------------------------------------------------------
     # Character-based grouping with multi-line support
     # ------------------------------------------------------------------
-    max_chars_per_line, font_scale = get_subtitle_layout(language, style_config.font_size)
+    size_multiplier = (
+        max(0.5, min(2.0, font_size / 100.0)) if font_size is not None else 1.0
+    )
+    effective_font_size = style_config.font_size * size_multiplier
+    max_chars_per_line, font_scale = get_subtitle_layout(language, effective_font_size)
     max_lines = 2
 
     subtitles: list[tuple[float, float, list[tuple]]] = []
-    current_lines: list[list[tuple]] = [[]]
-    current_line_chars: list[int] = [0]
-    current_start: float | None = None
-    current_end: float | None = None
 
-    for seg in clip_segments:
-        word = seg["word"]
-        seg_start = seg["start"]
-        seg_end = seg["end"]
+    if (caption_mode or "phrase").lower() == "word":
+        for seg in clip_segments:
+            word = seg["word"]
+            if not word:
+                continue
+            start_rel = max(0.0, seg["start"] - clip_start)
+            end_rel = max(0.0, seg["end"] - clip_start)
+            if end_rel <= 0:
+                continue
+            subtitles.append((start_rel, end_rel, [(word, start_rel, end_rel, 0)]))
+    else:
+        current_lines: list[list[tuple]] = [[]]
+        current_line_chars: list[int] = [0]
+        current_start: float | None = None
+        current_end: float | None = None
 
-        if not word:
-            continue
+        for seg in clip_segments:
+            word = seg["word"]
+            seg_start = seg["start"]
+            seg_end = seg["end"]
 
-        # Convert absolute timestamps to relative (clip-based)
-        start_rel = max(0.0, seg_start - clip_start)
-        end_rel = max(0.0, seg_end - clip_start)
+            if not word:
+                continue
 
-        if end_rel <= 0:
-            continue
+            # Convert absolute timestamps to relative (clip-based)
+            start_rel = max(0.0, seg_start - clip_start)
+            end_rel = max(0.0, seg_end - clip_start)
 
-        word_length = len(word)
+            if end_rel <= 0:
+                continue
 
-        # Start a new subtitle group if no words yet
-        if not any(current_lines):
-            current_start = start_rel
-            current_end = end_rel
-            current_lines = [[(word, start_rel, end_rel)]]
-            current_line_chars = [word_length]
-        else:
-            current_line_idx = len(current_lines) - 1
-            current_line = current_lines[current_line_idx]
-            current_chars = current_line_chars[current_line_idx]
+            word_length = len(word)
 
-            # Calculate characters if we add this word (including space)
-            chars_with_word = current_chars + (1 if current_line else 0) + word_length
-
-            if chars_with_word <= max_chars_per_line:
-                # Word fits on current line
-                current_line.append((word, start_rel, end_rel))
-                current_line_chars[current_line_idx] = chars_with_word
-                current_end = end_rel
-            elif current_line_idx + 1 < max_lines:
-                # Start new line within current subtitle group
-                current_lines.append([(word, start_rel, end_rel)])
-                current_line_chars.append(word_length)
-                current_end = end_rel
-            else:
-                # Current subtitle group is full — finalise and start new
-                flattened_words = []
-                for line_idx, line in enumerate(current_lines):
-                    for word_tuple in line:
-                        flattened_words.append(word_tuple + (line_idx,))
-                subtitles.append((current_start, current_end, flattened_words))
-
+            # Start a new subtitle group if no words yet
+            if not any(current_lines):
                 current_start = start_rel
                 current_end = end_rel
                 current_lines = [[(word, start_rel, end_rel)]]
                 current_line_chars = [word_length]
+            else:
+                current_line_idx = len(current_lines) - 1
+                current_line = current_lines[current_line_idx]
+                current_chars = current_line_chars[current_line_idx]
 
-    # Flush the last subtitle group
-    if any(current_lines):
-        flattened_words = []
-        for line_idx, line in enumerate(current_lines):
-            for word_tuple in line:
-                flattened_words.append(word_tuple + (line_idx,))
-        subtitles.append((current_start, current_end, flattened_words))
+                # Calculate characters if we add this word (including space)
+                chars_with_word = current_chars + (1 if current_line else 0) + word_length
+
+                if chars_with_word <= max_chars_per_line:
+                    # Word fits on current line
+                    current_line.append((word, start_rel, end_rel))
+                    current_line_chars[current_line_idx] = chars_with_word
+                    current_end = end_rel
+                elif current_line_idx + 1 < max_lines:
+                    # Start new line within current subtitle group
+                    current_lines.append([(word, start_rel, end_rel)])
+                    current_line_chars.append(word_length)
+                    current_end = end_rel
+                else:
+                    # Current subtitle group is full — finalise and start new
+                    flattened_words = []
+                    for line_idx, line in enumerate(current_lines):
+                        for word_tuple in line:
+                            flattened_words.append(word_tuple + (line_idx,))
+                    subtitles.append((current_start, current_end, flattened_words))
+
+                    current_start = start_rel
+                    current_end = end_rel
+                    current_lines = [[(word, start_rel, end_rel)]]
+                    current_line_chars = [word_length]
+
+        # Flush the last subtitle group
+        if any(current_lines):
+            flattened_words = []
+            for line_idx, line in enumerate(current_lines):
+                for word_tuple in line:
+                    flattened_words.append(word_tuple + (line_idx,))
+            subtitles.append((current_start, current_end, flattened_words))
 
     # ------------------------------------------------------------------
     # Create ASS subtitle file
@@ -247,7 +265,7 @@ def generate_ass(
     else:
         new_style.bold = style_config.bold
 
-    new_style.fontsize = int(style_config.font_size * font_scale * dimension_scale)
+    new_style.fontsize = max(12, int(effective_font_size * font_scale * dimension_scale))
     new_style.primarycolor = _parse_ass_color(style_config.primary_color)
     if font_style == "italic":
         new_style.italic = True

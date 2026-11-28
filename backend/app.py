@@ -164,6 +164,16 @@ def create_app(testing: bool = False) -> Flask:
         weight_transition = request.form.get("weightTransition") or "none"
         font_style = request.form.get("fontStyle") or None
         text_casing = request.form.get("textCasing") or None
+        raw_font_size = request.form.get("fontSize")
+        font_size: int | None = None
+        if raw_font_size:
+            try:
+                font_size = max(50, min(200, int(raw_font_size)))
+            except (ValueError, TypeError):
+                font_size = 100
+        caption_mode = request.form.get("captionMode") or "phrase"
+        if caption_mode not in ("phrase", "word"):
+            caption_mode = "phrase"
 
         # --- Optional color customizations ---
         primary_color = request.form.get("primaryColor") or None
@@ -187,6 +197,8 @@ def create_app(testing: bool = False) -> Flask:
             background_color=background_color,
             font_style=font_style,
             text_casing=text_casing,
+            font_size=font_size,
+            caption_mode=caption_mode,
         )
 
         # --- Start background processing (skipped in test mode) ---
@@ -276,6 +288,14 @@ def create_app(testing: bool = False) -> Flask:
         weight_transition = payload.get("weightTransition") or job.get("weight_transition", "none")
         font_style = payload.get("fontStyle") or job.get("font_style")
         text_casing = payload.get("textCasing") or job.get("text_casing")
+        raw_font_size = payload.get("fontSize", job.get("font_size", 100))
+        try:
+            font_size = max(50, min(200, int(raw_font_size))) if raw_font_size is not None else 100
+        except (ValueError, TypeError):
+            font_size = 100
+        caption_mode = payload.get("captionMode") or job.get("caption_mode", "phrase")
+        if caption_mode not in ("phrase", "word"):
+            caption_mode = "phrase"
         primary_color = payload.get("primaryColor") or job.get("primary_color")
         highlight_color = payload.get("highlightColor") or job.get("highlight_color")
         outline_color = payload.get("outlineColor") or job.get("outline_color")
@@ -302,6 +322,8 @@ def create_app(testing: bool = False) -> Flask:
                 background_color=background_color,
                 font_style=font_style,
                 text_casing=text_casing,
+                font_size=font_size,
+                caption_mode=caption_mode,
             )
 
         if is_sync:
@@ -520,6 +542,8 @@ def _start_processing_thread(app: Flask, job_id: str) -> None:
                     background_color=job.get("background_color"),
                     font_style=job.get("font_style"),
                     text_casing=job.get("text_casing"),
+                    font_size=job.get("font_size"),
+                    caption_mode=job.get("caption_mode"),
                 )
             except Exception as exc:  # noqa: BLE001
                 storage.update_status(job_id, status="failed", error=str(exc))
