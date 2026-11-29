@@ -57,6 +57,8 @@ import type {
 import { TranscriptEditor } from "./studio/transcript-editor";
 import { StyleMotionEditor } from "./studio/style-motion-editor";
 import { VideoOverlayPlayer } from "./studio/video-overlay-player";
+import { SavedPresetsBar } from "~/components/saved-presets-bar";
+import type { SavedPresetSettings } from "~/lib/saved-presets";
 import {
   transcriptToSrt,
   transcriptToVtt,
@@ -871,7 +873,49 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
               )}
 
               {activeTab === "style" && (
-                <StyleMotionEditor
+                <div>
+                  <div className="border-b border-gray-200 px-5 pt-4 pb-3 dark:border-gray-800">
+                    <SavedPresetsBar
+                      currentSettings={{
+                        captionStyle: selectedStyle,
+                        captionPosition,
+                        customFont,
+                        fontSize,
+                        captionMode,
+                        autoEmojis,
+                        multiColor,
+                        fontWeight,
+                        fontStyle,
+                        textCasing,
+                        primaryColor,
+                        highlightColor,
+                        outlineColor,
+                        outlineSize,
+                        backgroundColor,
+                      }}
+                      onApplyPreset={(s: SavedPresetSettings) => {
+                        setSelectedStyle(s.captionStyle);
+                        const cfg = CAPTION_STYLE_CONFIGS[s.captionStyle];
+                        if (cfg) setAnimationType(cfg.animationType);
+                        setCaptionPosition(s.captionPosition);
+                        setCustomFont(s.customFont);
+                        setFontSize(s.fontSize);
+                        setCaptionMode(s.captionMode);
+                        setAutoEmojis(s.autoEmojis);
+                        setMultiColor(s.multiColor);
+                        setFontWeight(s.fontWeight);
+                        setFontStyle(s.fontStyle);
+                        setTextCasing(s.textCasing);
+                        setPrimaryColor(s.primaryColor);
+                        setHighlightColor(s.highlightColor);
+                        setOutlineColor(s.outlineColor);
+                        setOutlineSize(s.outlineSize);
+                        setBackgroundColor(s.backgroundColor);
+                        setHasUnsavedChanges(true);
+                      }}
+                    />
+                  </div>
+                  <StyleMotionEditor
                   selectedStyle={selectedStyle}
                   onSelectStyle={handleSelectStyle}
                   animationType={animationType}
@@ -951,6 +995,7 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
                   }}
                   onResetDefaults={handleResetDefaults}
                 />
+                </div>
               )}
             </div>
           </div>

@@ -139,6 +139,9 @@ export interface BackendStatusResponse {
   durationSeconds: number | null;
   errorMessage: string | null;
   processingTimeMs: number | null;
+  autoEmojis?: AutoEmojiOption | null;
+  multiColor?: boolean;
+  outlineSize?: number | null;
   transcript?: TranscriptData | null;
 }
 

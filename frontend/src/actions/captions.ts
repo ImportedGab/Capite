@@ -9,6 +9,7 @@ import type {
   CaptionStyle,
   BackendStatusResponse,
   CaptionModeOption,
+  AutoEmojiOption,
   FontStyleOption,
   TextCasingOption,
   TranscriptData,
@@ -204,6 +205,45 @@ export async function submitCaptionJob(
   }
 }
 
+function mergeBackendSettings(
+  mapped: CaptionJob,
+  backendData: BackendStatusResponse
+): CaptionJob {
+  const autoEmojis =
+    backendData.autoEmojis === "above" ||
+    backendData.autoEmojis === "below" ||
+    backendData.autoEmojis === "off"
+      ? (backendData.autoEmojis as AutoEmojiOption)
+      : mapped.autoEmojis ?? "off";
+  return {
+    ...mapped,
+    autoEmojis,
+    multiColor:
+      typeof backendData.multiColor === "boolean"
+        ? backendData.multiColor
+        : Boolean(mapped.multiColor),
+    outlineSize:
+      backendData.outlineSize !== undefined
+        ? backendData.outlineSize
+        : mapped.outlineSize ?? null,
+  };
+}
+
+async function hydrateBackendSettings(mapped: CaptionJob): Promise<CaptionJob> {
+  if (!mapped.backendJobId) return mapped;
+  try {
+    const response = await fetch(
+      `${env.BACKEND_URL}/api/status/${mapped.backendJobId}`,
+      { cache: "no-store" }
+    );
+    if (!response.ok) return mapped;
+    const backendData = (await response.json()) as BackendStatusResponse;
+    return mergeBackendSettings(mapped, backendData);
+  } catch {
+    return mapped;
+  }
+}
+
 export async function getCaptionJobStatus(
   jobId: string,
   forceRefresh = false
@@ -212,7 +252,7 @@ export async function getCaptionJobStatus(
   if (!job) return null;
 
   if (!forceRefresh && TERMINAL_STATUSES.includes(job.status as CaptionJobStatus)) {
-    return mapPrismaJobToType(job);
+    return hydrateBackendSettings(mapPrismaJobToType(job));
   }
 
   if (!job.backendJobId) {
@@ -244,7 +284,7 @@ export async function getCaptionJobStatus(
       },
     });
 
-    return mapPrismaJobToType(updated);
+    return mergeBackendSettings(mapPrismaJobToType(updated), backendData);
   } catch {
     return mapPrismaJobToType(job);
   }
@@ -262,7 +302,7 @@ export async function getCaptionJobById(
 ): Promise<CaptionJob | null> {
   const job = await db.captionJob.findUnique({ where: { id: jobId } });
   if (!job) return null;
-  return mapPrismaJobToType(job);
+  return hydrateBackendSettings(mapPrismaJobToType(job));
 }
 
 export async function deleteCaptionJob(jobId: string): Promise<void> {

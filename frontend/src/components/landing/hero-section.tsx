@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { VideoDropzone } from "~/components/video-dropzone";
 import { CaptionStylePicker } from "~/components/caption-style-picker";
 import { CaptionPreview } from "~/components/caption-preview";
+import { SavedPresetsBar } from "~/components/saved-presets-bar";
+import type { SavedPresetSettings } from "~/lib/saved-presets";
 import { ProcessingView } from "~/components/processing-view";
 import { submitCaptionJob } from "~/actions/captions";
 import {
@@ -331,6 +333,44 @@ export function HeroSection() {
 
                       <div className="flex flex-col gap-3">
                         <StepLabel n={2}>Caption style</StepLabel>
+                        <SavedPresetsBar
+                          currentSettings={{
+                            captionStyle: selectedStyle,
+                            captionPosition,
+                            customFont,
+                            fontSize,
+                            captionMode,
+                            autoEmojis,
+                            multiColor,
+                            fontWeight,
+                            weightTransition,
+                            fontStyle,
+                            textCasing,
+                            primaryColor,
+                            highlightColor,
+                            outlineColor,
+                            outlineSize,
+                            backgroundColor,
+                          }}
+                          onApplyPreset={(s: SavedPresetSettings) => {
+                            setSelectedStyle(s.captionStyle);
+                            setCaptionPosition(s.captionPosition);
+                            setCustomFont(s.customFont);
+                            setFontSize(s.fontSize);
+                            setCaptionMode(s.captionMode);
+                            setAutoEmojis(s.autoEmojis);
+                            setMultiColor(s.multiColor);
+                            setFontWeight(s.fontWeight);
+                            setWeightTransition(s.weightTransition ?? "none");
+                            setFontStyle(s.fontStyle);
+                            setTextCasing(s.textCasing);
+                            setPrimaryColor(s.primaryColor);
+                            setHighlightColor(s.highlightColor);
+                            setOutlineColor(s.outlineColor);
+                            setOutlineSize(s.outlineSize);
+                            setBackgroundColor(s.backgroundColor);
+                          }}
+                        />
                         <CaptionStylePicker
                           selectedStyle={selectedStyle}
                           onStyleChange={handleStyleChange}
