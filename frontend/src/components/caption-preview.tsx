@@ -59,9 +59,20 @@ function buildLibassTextShadow(
   shadowDepth: number,
   isGlow?: boolean,
   glowColor?: string,
+  shadowBlur?: number,
 ): string {
-  if (!outlineColor || outlineColor.toLowerCase() === "none" || outlineSize <= 0) {
-    return shadowDepth > 0 ? `0 ${shadowDepth}px ${shadowDepth * 2}px rgba(0,0,0,0.5)` : "none";
+  if (!outlineColor || outlineColor.toLowerCase() === "none") {
+    return "none";
+  }
+  if (outlineSize <= 0) {
+    if (shadowDepth <= 0) return "none";
+    const blur =
+      shadowBlur && shadowBlur > 0
+        ? +(Math.max(shadowBlur * 2.5, 4)).toFixed(1)
+        : +(shadowDepth * 2).toFixed(1);
+    const innerY = Math.max(1, +(shadowDepth * 0.45).toFixed(1));
+    const innerBlur = Math.max(2, +(blur * 0.45).toFixed(1));
+    return `0 ${shadowDepth}px ${blur}px rgba(0,0,0,0.72), 0 ${innerY}px ${innerBlur}px rgba(0,0,0,0.45)`;
   }
 
   const r = outlineSize;
@@ -134,7 +145,11 @@ export function CaptionPreview({
   })();
 
   const formatWordCasing = (w: string) => {
-    switch (textCasing) {
+    const effectiveCasing =
+      !textCasing || textCasing === "default"
+        ? style.textCasing || "uppercase"
+        : textCasing;
+    switch (effectiveCasing) {
       case "title":
         return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
       case "original":
@@ -238,6 +253,7 @@ export function CaptionPreview({
     style.previewShadowDepth,
     style.animationType === "glow" || style.id === "cyberpunk",
     activeHighlightColor,
+    style.previewShadowBlur,
   );
 
   return (

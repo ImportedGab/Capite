@@ -283,4 +283,79 @@ def test_generate_ass_new_social_styles(sample_transcript, output_path):
         assert os.path.getsize(output_path) > 0
 
 
+def test_generate_ass_fugaz_clean_preserves_casing_and_soft_shadow(output_path):
+    import pysubs2
+    from subtitles import generate_ass
+
+    transcript = {
+        "language": "en",
+        "segments": [{
+            "start": 0.0,
+            "end": 2.0,
+            "text": "Sige watch this",
+            "words": [
+                {"word": "Sige", "start": 0.0, "end": 0.6},
+                {"word": "watch", "start": 0.7, "end": 1.2},
+                {"word": "this", "start": 1.3, "end": 1.8},
+            ],
+        }],
+    }
+    result = generate_ass(
+        transcript, 0, 2.0, output_path,
+        caption_style="fugaz-clean", language="en",
+        video_width=1080, video_height=1920,
+    )
+    assert result is True
+    subs = pysubs2.load(output_path)
+    style = subs.styles["Default"]
+    assert style.fontname == "Fugaz One"
+    assert style.bold is False
+    assert style.italic is False
+    # Soft-shadow mode uses transparent 0.1 outline so libass keeps fill crisp while blurring shadow
+    assert style.outline == pytest.approx(0.1)
+    assert style.outlinecolor.a == 255
+    assert style.shadow > 0
+
+    with open(output_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    # Natural casing preserved by default ("Sige", not "SIGE")
+    assert "Sige" in content
+    assert "SIGE" not in content
+    # Blur tag emitted and preserved across \r resets
+    assert "\\blur" in content
+    assert "\\r\\blur" in content
+
+
+def test_generate_ass_fugaz_clean_respects_explicit_outline_and_casing_overrides(output_path):
+    import pysubs2
+    from subtitles import generate_ass
+
+    transcript = {
+        "language": "en",
+        "segments": [{
+            "start": 0.0,
+            "end": 1.0,
+            "text": "Sige",
+            "words": [{"word": "Sige", "start": 0.0, "end": 0.8}],
+        }],
+    }
+    result = generate_ass(
+        transcript, 0, 1.0, output_path,
+        caption_style="fugaz-clean", language="en",
+        video_width=1080, video_height=1920,
+        outline_size=8.0,
+        text_casing="uppercase",
+    )
+    assert result is True
+    subs = pysubs2.load(output_path)
+    style = subs.styles["Default"]
+    assert style.outline >= 7.0
+    assert style.outlinecolor.a == 0
+    with open(output_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    assert "SIGE" in content
+    assert "\\blur" not in content
+
+
+
 

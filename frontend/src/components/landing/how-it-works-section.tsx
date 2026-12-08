@@ -17,9 +17,9 @@ const steps = [
     number: "2",
     title: "Pick a style",
     description:
-      "Choose from 27 caption styles and preview the motion in real time on an interactive phone mockup.",
+      "Choose from 29 caption styles and preview the motion in real time on an interactive phone mockup.",
     icon: Palette,
-    pills: ["27 styles", "Live preview", "Drag to position"],
+    pills: ["29 styles", "Live preview", "Drag to position"],
   },
   {
     number: "3",

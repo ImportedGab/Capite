@@ -452,7 +452,7 @@ export function CaptionStylePicker({
                   <span
                     className="truncate"
                     style={{
-                      fontFamily: config.fontName,
+                      fontFamily: `"${config.fontName}", sans-serif`,
                       fontStyle: config.italic ? "italic" : "normal",
                     }}
                   >

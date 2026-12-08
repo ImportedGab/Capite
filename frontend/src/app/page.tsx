@@ -22,7 +22,7 @@ const structuredData = [
       "Free, open-source AI video caption generator for editable, word-timed animated subtitles. Self-host it with Docker and process video locally using faster-whisper and FFmpeg.",
     featureList: [
       "Local faster-whisper transcription with word-level timestamps",
-      "27 animated caption styles",
+      "29 animated caption styles",
       "Editable transcript and in-place re-rendering",
       "MP4, SRT, VTT, TXT, and ASS export",
       "Self-hosted, MIT-licensed source code",

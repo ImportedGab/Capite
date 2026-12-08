@@ -62,6 +62,10 @@ class CaptionStyleConfig:
     # - "glow": Luminous pulsing neon glow
     animation_type: str
 
+    # Optional styling defaults
+    shadow_blur: float = 0.0  # Soft drop-shadow blur radius when outline is 0
+    text_casing: str = "uppercase"  # Default casing ("uppercase", "title", "original")
+
 
 def _clamp_color(value: int) -> int:
     """Clamp color value to valid 0-255 range."""
@@ -214,6 +218,8 @@ def _create_caption_styles_from_config(config: dict) -> dict[str, CaptionStyleCo
             letter_spacing=style_data['letterSpacing'],
             word_spacing=style_data['wordSpacing'],
             animation_type=style_data['animationType'],
+            shadow_blur=float(style_data.get('shadowBlur', 0.0)),
+            text_casing=str(style_data.get('textCasing', 'uppercase')),
         )
 
     return styles

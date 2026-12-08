@@ -17,9 +17,9 @@ const features = [
   },
   {
     icon: Palette,
-    title: "27 motion styles",
+    title: "29 motion styles",
     description:
-      "Kapwing Viral, Neon Cyber, Retro Glitch, Cinema Gold, TikTok Hype, Hormozi, MrBeast, Crimson Pop and more — each with its own animation.",
+      "Fugaz Clean, Fugaz Gold, Kapwing Viral, Neon Cyber, Retro Glitch, Cinema Gold, TikTok Hype, Hormozi, MrBeast and more — each with its own animation.",
     tint: "bg-iris-100 text-iris-500 dark:bg-iris-400/15 dark:text-iris-300",
     edge: "group-hover:border-iris-200 dark:group-hover:border-iris-400/40",
   },

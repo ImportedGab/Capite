@@ -16,6 +16,7 @@ import {
   Video,
   Info,
   ChevronDown,
+  Languages,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -38,6 +39,7 @@ import {
   deleteCaptionJob,
   getCaptionJobTranscript,
   rerenderCaptionJob,
+  retranscribeCaptionJob,
   getCaptionJobStatus,
 } from "~/actions/captions";
 import { CAPTION_STYLE_CONFIGS } from "~/lib/caption-styles";
@@ -52,8 +54,11 @@ import type {
   FontWeightOption,
   FontStyleOption,
   TextCasingOption,
+  TranscriptionLanguageOption,
+  WhisperModelTier,
   TranscriptData,
 } from "~/types/caption";
+import { TRANSCRIPTION_LANGUAGES, WHISPER_MODEL_TIERS } from "~/types/caption";
 import { TranscriptEditor } from "./studio/transcript-editor";
 import { StyleMotionEditor } from "./studio/style-motion-editor";
 import { VideoOverlayPlayer } from "./studio/video-overlay-player";
@@ -125,6 +130,27 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
   const [isRerendering, setIsRerendering] = useState(false);
   const [rerenderSuccess, setRerenderSuccess] = useState(false);
   const [rerenderError, setRerenderError] = useState<string | null>(null);
+
+  // Re-transcribe state
+  const [showRetranscribe, setShowRetranscribe] = useState(false);
+  const [isRetranscribing, setIsRetranscribing] = useState(false);
+  const [retranscribeLang, setRetranscribeLang] =
+    useState<TranscriptionLanguageOption>(
+      (job.transcriptionLanguage as TranscriptionLanguageOption) || "taglish"
+    );
+  const [retranscribeModel, setRetranscribeModel] = useState<WhisperModelTier>(
+    job.whisperModel === "large-v3"
+      ? "accurate"
+      : job.whisperModel === "base"
+      ? "fast"
+      : "turbo"
+  );
+  const [retranscribeHotwords, setRetranscribeHotwords] = useState<string>(
+    job.hotwords || ""
+  );
+  const [detectedLanguage, setDetectedLanguage] = useState<string>(
+    job.language || "en"
+  );
 
   // Details sidebar drawer toggle on mobile / collapsed
   const [showMetadata, setShowMetadata] = useState(false);
@@ -323,6 +349,70 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     } catch (err) {
       setIsRerendering(false);
       setRerenderError(err instanceof Error ? err.message : "Re-render failed");
+      return false;
+    }
+  };
+
+  // Re-transcribe video audio with new language / Whisper model / boost words
+  const handleRetranscribe = async (): Promise<boolean> => {
+    setIsRetranscribing(true);
+    setRerenderError(null);
+    setRerenderSuccess(false);
+
+    try {
+      const res = await retranscribeCaptionJob(job.id, {
+        transcriptionLanguage: retranscribeLang,
+        whisperModel: retranscribeModel,
+        hotwords: retranscribeHotwords.trim() || null,
+      });
+
+      if (!res.success) {
+        setRerenderError(res.error || "Re-transcription failed");
+        setIsRetranscribing(false);
+        return false;
+      }
+
+      return await new Promise<boolean>((resolve) => {
+        let attempts = 0;
+        const maxAttempts = 240; // Up to 4 minutes (first model download / Large v3)
+        const interval = setInterval(async () => {
+          attempts++;
+          const status = await getCaptionJobStatus(job.id, true);
+          if (status && status.status === "completed") {
+            clearInterval(interval);
+            const freshTranscript = await getCaptionJobTranscript(job.id);
+            if (freshTranscript && freshTranscript.segments) {
+              setTranscript(freshTranscript);
+            }
+            if (status.language) {
+              setDetectedLanguage(status.language);
+            }
+            setIsRetranscribing(false);
+            setShowRetranscribe(false);
+            setHasUnsavedChanges(false);
+            setRerenderSuccess(true);
+            setIsLivePreview(false);
+            setVideoVersion(Date.now());
+            setTimeout(() => setRerenderSuccess(false), 5000);
+            resolve(true);
+          } else if (status && status.status === "failed") {
+            clearInterval(interval);
+            setIsRetranscribing(false);
+            setRerenderError(status.errorMessage || "Re-transcription failed");
+            resolve(false);
+          } else if (attempts >= maxAttempts) {
+            clearInterval(interval);
+            setIsRetranscribing(false);
+            setRerenderError("Re-transcription timed out. Please try again.");
+            resolve(false);
+          }
+        }, 1000);
+      });
+    } catch (err) {
+      setIsRetranscribing(false);
+      setRerenderError(
+        err instanceof Error ? err.message : "Re-transcription failed"
+      );
       return false;
     }
   };
@@ -795,7 +885,7 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
                   <div>
                     <span className="text-ink-faint">Language</span>
                     <p className="font-semibold text-ink uppercase">
-                      {job.language || "en"}
+                      {detectedLanguage}
                     </p>
                   </div>
                   <div>
@@ -853,18 +943,127 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
                     <p className="text-xs text-gray-500">Loading transcript words...</p>
                   </div>
                 ) : transcript ? (
-                  <TranscriptEditor
-                    transcript={transcript}
-                    currentTime={currentTime}
-                    activeSegmentIndex={activeSegmentIndex}
-                    onSeek={handleSeek}
-                    onChangeTranscript={(newTranscript) => {
-                      setTranscript(newTranscript);
-                      setHasUnsavedChanges(true);
-                    }}
-                    autoScroll={autoScroll}
-                    onToggleAutoScroll={() => setAutoScroll(!autoScroll)}
-                  />
+                  <div>
+                    {/* Compact Re-transcribe Bar for Tagalog / Taglish / Large v3 upgrades */}
+                    <div className="border-b border-gray-200 bg-gray-50/70 px-4 py-2.5 dark:border-gray-800 dark:bg-gray-950/60">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 text-[11px] text-ink-subtle">
+                          <Languages className="h-3.5 w-3.5 text-brand" />
+                          <span>
+                            Detected:{" "}
+                            <strong className="uppercase text-ink">
+                              {detectedLanguage}
+                            </strong>
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowRetranscribe((v) => !v)}
+                          disabled={isRetranscribing || isRerendering}
+                          className="cursor-pointer rounded-lg border border-brand/30 bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand/20 disabled:opacity-50"
+                        >
+                          {showRetranscribe
+                            ? "Close Re-transcribe"
+                            : "Re-transcribe (Tagalog / Model)"}
+                        </button>
+                      </div>
+
+                      {showRetranscribe && (
+                        <div className="mt-2.5 space-y-2 rounded-xl border border-line bg-surface p-3">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div>
+                              <label className="mb-1 block text-[10.5px] font-medium text-ink-faint">
+                                Language Mode
+                              </label>
+                              <select
+                                value={retranscribeLang}
+                                onChange={(e) =>
+                                  setRetranscribeLang(
+                                    e.target.value as TranscriptionLanguageOption
+                                  )
+                                }
+                                disabled={isRetranscribing}
+                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                              >
+                                {TRANSCRIPTION_LANGUAGES.map((lang) => (
+                                  <option key={lang.id} value={lang.id}>
+                                    {lang.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="mb-1 block text-[10.5px] font-medium text-ink-faint">
+                                Accuracy Model
+                              </label>
+                              <select
+                                value={retranscribeModel}
+                                onChange={(e) =>
+                                  setRetranscribeModel(
+                                    e.target.value as WhisperModelTier
+                                  )
+                                }
+                                disabled={isRetranscribing}
+                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                              >
+                                {WHISPER_MODEL_TIERS.map((tier) => (
+                                  <option key={tier.id} value={tier.id}>
+                                    {tier.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-[10.5px] font-medium text-ink-faint">
+                              Boost Words / Names / Slang (optional)
+                            </label>
+                            <input
+                              type="text"
+                              value={retranscribeHotwords}
+                              onChange={(e) =>
+                                setRetranscribeHotwords(e.target.value)
+                              }
+                              disabled={isRetranscribing}
+                              maxLength={300}
+                              placeholder="e.g. Sige, lodi, budol, brand names..."
+                              className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint outline-none focus:border-brand"
+                            />
+                          </div>
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => void handleRetranscribe()}
+                              disabled={isRetranscribing || isRerendering}
+                              className="btn-brand flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                            >
+                              {isRetranscribing ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <RefreshCw className="h-3.5 w-3.5" />
+                              )}
+                              {isRetranscribing
+                                ? "Re-transcribing..."
+                                : "Re-transcribe & Re-burn"}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    <TranscriptEditor
+                      transcript={transcript}
+                      currentTime={currentTime}
+                      activeSegmentIndex={activeSegmentIndex}
+                      onSeek={handleSeek}
+                      onChangeTranscript={(newTranscript) => {
+                        setTranscript(newTranscript);
+                        setHasUnsavedChanges(true);
+                      }}
+                      autoScroll={autoScroll}
+                      onToggleAutoScroll={() => setAutoScroll(!autoScroll)}
+                    />
+                  </div>
                 ) : (
                   <div className="p-6 text-center text-xs text-gray-400">
                     Failed to load transcript.
@@ -1002,8 +1201,8 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
         </div>
       </main>
 
-      {/* Re-rendering Modal Overlay */}
-      {isRerendering && (
+      {/* Re-rendering / Re-transcribing Modal Overlay */}
+      {(isRerendering || isRetranscribing) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="flex max-w-sm flex-col items-center gap-4 rounded-2xl bg-white p-6 text-center shadow-2xl dark:bg-gray-900 border border-gray-100 dark:border-gray-800">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand">
@@ -1011,10 +1210,14 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
             </div>
             <div>
               <h3 className="text-base font-bold text-ink">
-                Burning Captions into Video
+                {isRetranscribing
+                  ? "Re-transcribing Audio"
+                  : "Burning Captions into Video"}
               </h3>
               <p className="mt-1.5 text-xs text-ink-subtle">
-                Encoding your edited words and motion subtitles into a fresh MP4. Your download will start automatically once finished...
+                {isRetranscribing
+                  ? "Running Whisper speech recognition with your updated language/model settings and re-burning captions..."
+                  : "Encoding your edited words and motion subtitles into a fresh MP4. Your download will start automatically once finished..."}
               </p>
             </div>
             <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">

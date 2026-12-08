@@ -55,6 +55,9 @@ class JobStorage:
         outline_size: Optional[float] = None,
         auto_emojis: Optional[str] = None,
         multi_color: bool = False,
+        transcription_language: Optional[str] = None,
+        whisper_model: Optional[str] = None,
+        hotwords: Optional[str] = None,
     ) -> str:
         """Create a new job and return its UUID."""
         job_id = str(uuid.uuid4())
@@ -80,6 +83,9 @@ class JobStorage:
             "outline_size": outline_size,
             "auto_emojis": auto_emojis or "off",
             "multi_color": bool(multi_color),
+            "transcription_language": transcription_language or "auto",
+            "whisper_model": whisper_model,
+            "hotwords": hotwords,
             "status": "pending",
             "progress": 0,
             "current_phase": None,

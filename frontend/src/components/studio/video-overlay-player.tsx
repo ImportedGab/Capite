@@ -88,7 +88,6 @@ export function VideoOverlayPlayer({
   customFont,
   fontSize = 100,
   captionMode = "phrase",
-  autoEmojis = "off",
   multiColor = false,
   fontWeight,
   primaryColor,
@@ -169,13 +168,14 @@ export function VideoOverlayPlayer({
 
   // Casing transformation helper
   const transformWordText = (word: string): string => {
-    if (textCasing === "uppercase" || (!textCasing && styleConfig.bold)) {
-      return word.toUpperCase();
-    }
-    if (textCasing === "title") {
+    const effectiveCasing =
+      !textCasing || textCasing === "default"
+        ? styleConfig.textCasing || "uppercase"
+        : textCasing;
+    if (effectiveCasing === "title") {
       return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
     }
-    if (textCasing === "original") {
+    if (effectiveCasing === "original") {
       return word;
     }
     return word.toUpperCase();
@@ -186,10 +186,16 @@ export function VideoOverlayPlayer({
   const strokePx =
     outlineSize !== null && outlineSize !== undefined
       ? +(outlineSize * 0.4).toFixed(1)
-      : 1.5;
+      : +(styleConfig.outlineSize * 0.4).toFixed(1);
+  const softShadowBlur = styleConfig.shadowBlur
+    ? Math.max(6, Math.round(styleConfig.shadowBlur * 1.1))
+    : 6;
+  const softShadowY = Math.max(2, +(styleConfig.shadowDepth * 0.45).toFixed(1));
   const textShadowStyle =
-    strokePx <= 0 || strokeColor.toLowerCase() === "none"
-      ? "0 3px 6px rgba(0,0,0,0.7)"
+    strokeColor.toLowerCase() === "none"
+      ? "none"
+      : strokePx <= 0
+      ? `0 ${softShadowY}px ${softShadowBlur}px rgba(0,0,0,0.78), 0 ${Math.max(1, +(softShadowY * 0.4).toFixed(1))}px ${Math.max(3, Math.round(softShadowBlur * 0.45))}px rgba(0,0,0,0.5)`
       : `
     -${strokePx}px -${strokePx}px 0 ${strokeColor},
      ${strokePx}px -${strokePx}px 0 ${strokeColor},
@@ -236,10 +242,10 @@ export function VideoOverlayPlayer({
             }}
           >
             <div
-              className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center font-bold tracking-wide max-w-[85%]"
+              className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center tracking-wide max-w-[85%]"
               style={{
                 fontFamily: `"${fontFam}", "${styleConfig.fontNameFallback}", sans-serif`,
-                fontWeight: isBold ? 800 : 500,
+                fontWeight: isBold ? 800 : 400,
                 fontSize: `calc(clamp(1.1rem, 2.2vw, 1.8rem) * ${(fontSize / 100).toFixed(2)})`,
                 lineHeight: 1.25,
                 textShadow: textShadowStyle,
@@ -285,7 +291,10 @@ export function VideoOverlayPlayer({
                     else if (animationType === "box") activeMotionClass = "caption-word-active-box";
                   }
 
-                  const activeColor = isActive ? effectiveHighlight : effectivePrimary;
+                  const resolvedHighlight = multiColor
+                    ? (["#EF4444", "#22C55E", "#FACC15"][actualIdx % 3] ?? effectiveHighlight)
+                    : effectiveHighlight;
+                  const activeColor = isActive ? resolvedHighlight : effectivePrimary;
 
                   return (
                     <span

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { Bookmark, Plus, X, Check } from "lucide-react";
 import {
   addSavedPreset,
@@ -9,6 +9,44 @@ import {
   type SavedCaptionPreset,
   type SavedPresetSettings,
 } from "~/lib/saved-presets";
+
+const EMPTY_PRESETS: SavedCaptionPreset[] = [];
+const presetListeners = new Set<() => void>();
+let cachedRawPresets: string | null | undefined;
+let cachedParsedPresets: SavedCaptionPreset[] = EMPTY_PRESETS;
+
+function notifyPresetsChanged() {
+  cachedRawPresets = undefined;
+  presetListeners.forEach((listener) => listener());
+}
+
+function subscribePresets(listener: () => void) {
+  presetListeners.add(listener);
+  const onStorage = () => notifyPresetsChanged();
+  if (typeof window !== "undefined") {
+    window.addEventListener("storage", onStorage);
+  }
+  return () => {
+    presetListeners.delete(listener);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("storage", onStorage);
+    }
+  };
+}
+
+function getPresetsSnapshot(): SavedCaptionPreset[] {
+  if (typeof window === "undefined") return EMPTY_PRESETS;
+  const raw = window.localStorage.getItem("capite_saved_presets_v1");
+  if (raw !== cachedRawPresets) {
+    cachedRawPresets = raw;
+    cachedParsedPresets = loadSavedPresets();
+  }
+  return cachedParsedPresets;
+}
+
+function getServerPresetsSnapshot(): SavedCaptionPreset[] {
+  return EMPTY_PRESETS;
+}
 
 interface SavedPresetsBarProps {
   currentSettings: SavedPresetSettings;
@@ -19,20 +57,20 @@ export function SavedPresetsBar({
   currentSettings,
   onApplyPreset,
 }: SavedPresetsBarProps) {
-  const [presets, setPresets] = useState<SavedCaptionPreset[]>([]);
+  const presets = useSyncExternalStore(
+    subscribePresets,
+    getPresetsSnapshot,
+    getServerPresetsSnapshot,
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const [activeId, setActiveId] = useState<string | null>(null);
-
-  useEffect(() => {
-    setPresets(loadSavedPresets());
-  }, []);
 
   const handleSave = () => {
     const trimmed = nameInput.trim();
     if (!trimmed) return;
     const next = addSavedPreset(trimmed, currentSettings);
-    setPresets(next);
+    notifyPresetsChanged();
     setActiveId(next[0]?.id ?? null);
     setNameInput("");
     setIsSaving(false);
@@ -40,7 +78,8 @@ export function SavedPresetsBar({
 
   const handleDelete = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    setPresets(deleteSavedPreset(id));
+    deleteSavedPreset(id);
+    notifyPresetsChanged();
     if (activeId === id) setActiveId(null);
   };
 

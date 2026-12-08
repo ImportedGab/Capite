@@ -29,7 +29,7 @@ SCRIPT_REGISTRY: dict[str, ScriptConfig] = {
         languages=frozenset({
             "en", "es", "fr", "de", "pt", "it", "nl", "pl", "ro", "sv",
             "no", "da", "fi", "cs", "sk", "hu", "hr", "sl", "et", "lv",
-            "lt", "id", "ms", "vi", "tl", "sw", "tr", "az", "uz",
+            "lt", "id", "ms", "vi", "tl", "fil", "sw", "tr", "az", "uz",
         }),
         char_width_ratio=0.55,  # Anton/Bebas/Montserrat uppercase (narrow display)
         font_scale=1.0,

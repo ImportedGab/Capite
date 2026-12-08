@@ -164,3 +164,86 @@ def test_process_with_custom_colors_and_none(app, client):
     assert job["outline_color"] == "none"
     assert job["background_color"] == "#10B981"
 
+
+def test_process_with_taglish_speech_settings(app, client):
+    data = {
+        "file": (io.BytesIO(b"\x00" * 100), "tagalog-reel.mp4"),
+        "captionStyle": "fugaz-clean",
+        "captionPosition": "15",
+        "transcriptionLanguage": "taglish",
+        "whisperModel": "accurate",
+        "hotwords": "Sige, lodi, budol",
+    }
+    response = client.post("/api/process", data=data, content_type="multipart/form-data")
+    assert response.status_code == 200
+    job_id = response.get_json()["jobId"]
+
+    job = app.config["STORAGE"].get_job(job_id)
+    assert job["transcription_language"] == "taglish"
+    assert job["whisper_model"] == "large-v3"
+    assert job["hotwords"] == "Sige, lodi, budol"
+
+    status_resp = client.get(f"/api/status/{job_id}")
+    assert status_resp.status_code == 200
+    status_json = status_resp.get_json()
+    assert status_json["transcriptionLanguage"] == "taglish"
+    assert status_json["whisperModel"] == "large-v3"
+    assert status_json["hotwords"] == "Sige, lodi, budol"
+
+
+def test_retranscribe_endpoint(app, client):
+    from unittest.mock import patch
+
+    data = {
+        "file": (io.BytesIO(b"\x00" * 100), "tagalog-clip.mp4"),
+        "captionStyle": "fugaz-clean",
+        "captionPosition": "15",
+    }
+    submit_resp = client.post("/api/process", data=data, content_type="multipart/form-data")
+    job_id = submit_resp.get_json()["jobId"]
+
+    fake_transcript = {
+        "language": "tl",
+        "segments": [{
+            "start": 0.0,
+            "end": 1.2,
+            "text": "Sige mag-ingat ka!",
+            "words": [
+                {"word": "Sige", "start": 0.0, "end": 0.4},
+                {"word": "mag-ingat", "start": 0.45, "end": 0.9},
+                {"word": "ka!", "start": 0.95, "end": 1.2},
+            ],
+        }],
+    }
+
+    with patch("caption_job.probe_video", return_value=(1080, 1920, 2.0)), \
+         patch("caption_job.transcribe_audio", return_value=fake_transcript) as mock_tr, \
+         patch("caption_job.generate_ass_from_transcript", return_value=True), \
+         patch("caption_job.burn_subtitles", return_value=True):
+        resp = client.post(
+            f"/api/retranscribe/{job_id}",
+            json={
+                "transcriptionLanguage": "taglish",
+                "whisperModel": "turbo",
+                "hotwords": "Sige, mag-ingat",
+            },
+        )
+        assert resp.status_code == 200
+        assert resp.get_json()["status"] == "completed"
+        mock_tr.assert_called_once()
+        _, kwargs = mock_tr.call_args
+        assert kwargs["transcription_language"] == "taglish"
+        assert kwargs["whisper_model"] == "large-v3-turbo"
+        assert kwargs["hotwords"] == "Sige, mag-ingat"
+
+    job = app.config["STORAGE"].get_job(job_id)
+    assert job["language"] == "tl"
+    assert job["transcription_language"] == "taglish"
+    assert job["transcript"]["segments"][0]["text"] == "Sige mag-ingat ka!"
+
+
+def test_retranscribe_not_found(client):
+    resp = client.post("/api/retranscribe/missing-job", json={"transcriptionLanguage": "tl"})
+    assert resp.status_code == 404
+
+

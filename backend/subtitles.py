@@ -293,6 +293,7 @@ def generate_ass(
     elif animation_type == "box":
         box_color = highlight_color
 
+    use_soft_shadow_blur = False
     if animation_type == "box" and not box_disabled:
         new_style.borderstyle = 3  # Opaque bounding box
         new_style.outline = round(max(style_config.outline_size, 8.0) * font_scale * dimension_scale, 1)
@@ -314,8 +315,19 @@ def generate_ass(
                 if outline_size is not None
                 else style_config.outline_size
             )
-            new_style.outline = round(effective_outline * font_scale * dimension_scale, 1)
-            new_style.outlinecolor = _parse_ass_color(style_config.outline_color)
+            use_soft_shadow_blur = (
+                effective_outline <= 0.0
+                and style_config.shadow_blur > 0.0
+                and style_config.shadow_depth > 0.0
+            )
+            if use_soft_shadow_blur:
+                # A tiny transparent outline keeps glyph fill razor-sharp in libass
+                # while \blur softens only the drop shadow behind the letters.
+                new_style.outline = 0.1
+                new_style.outlinecolor = pysubs2.Color(0, 0, 0, 255)
+            else:
+                new_style.outline = round(effective_outline * font_scale * dimension_scale, 1)
+                new_style.outlinecolor = _parse_ass_color(style_config.outline_color)
             new_style.shadow = round(style_config.shadow_depth * font_scale * dimension_scale, 1)
             new_style.shadowcolor = _parse_ass_color(style_config.shadow_color)
 
@@ -337,11 +349,18 @@ def generate_ass(
         active_weight_tag = "\\b300"
         inactive_weight_tag = "\\b900"
 
+    # Soft drop-shadow blur tag (kept across \r resets when enabled)
+    soft_blur_tag = ""
+    if use_soft_shadow_blur:
+        scaled_blur = round(max(1.0, style_config.shadow_blur * font_scale * dimension_scale), 1)
+        soft_blur_tag = f"\\blur{scaled_blur:g}"
+    reset_tag = f"\\r{soft_blur_tag}"
+
     # Fixed position anchor — disables ASS collision detection so
     # overlapping events at word boundaries never stack vertically.
     pos_x = play_res_x // 2
     pos_y = play_res_y - int(play_res_y * caption_position / 100)
-    pos_tag = f"\\pos({pos_x},{pos_y})"
+    pos_tag = f"\\pos({pos_x},{pos_y}){soft_blur_tag}"
 
     # ------------------------------------------------------------------
     # Generate per-word subtitle events
@@ -368,6 +387,8 @@ def generate_ass(
                     text_parts.append("\\N")
 
                 casing = (text_casing or "default").lower()
+                if casing == "default":
+                    casing = (style_config.text_casing or "uppercase").lower()
                 if casing == "title":
                     w_display = w.capitalize()
                 elif casing in ("original", "as-spoken", "as_spoken"):
@@ -395,47 +416,47 @@ def generate_ass(
                             f"{{\\3a&H00&\\3c{box_color}\\1c{style_config.primary_color}"
                             f"\\t(0,40,\\fscx{pop_pct}\\fscy{pop_pct})"
                             f"\\t(40,90,\\fscx100\\fscy100)"
-                            f"{active_weight_tag}}}{w_upper}{{\\r}}"
+                            f"{active_weight_tag}}}{w_upper}{{{reset_tag}}}"
                         )
                     elif animation_type == "karaoke":
                         if is_rtl_language(language):
-                            text_parts.append(f"{{\\c{word_color}{active_weight_tag}}}{w_upper}{{\\r}}")
+                            text_parts.append(f"{{\\c{word_color}{active_weight_tag}}}{w_upper}{{{reset_tag}}}")
                         else:
                             duration_cs = (
                                 int((w_end - w_start) * 100) if w_end > w_start else 30
                             )
                             text_parts.append(
-                                f"{{\\kf{duration_cs}\\c{word_color}{active_weight_tag}}}{w_upper}{{\\r}}"
+                                f"{{\\kf{duration_cs}\\c{word_color}{active_weight_tag}}}{w_upper}{{{reset_tag}}}"
                             )
                     elif animation_type == "scale":
                         text_parts.append(
-                            f"{{\\fscx110\\fscy110{active_weight_tag}\\c{word_color}}}{w_upper}{{\\r}}"
+                            f"{{\\fscx110\\fscy110{active_weight_tag}\\c{word_color}}}{w_upper}{{{reset_tag}}}"
                         )
                     elif animation_type == "bounce":
                         bounce_pct = 120 if font_scale >= 1.0 else 112
                         text_parts.append(
                             f"{{\\t(0,50,\\fscx{bounce_pct}\\fscy{bounce_pct})"
                             f"\\t(50,100,\\fscx100\\fscy100)"
-                            f"{active_weight_tag}\\c{word_color}}}{w_upper}{{\\r}}"
+                            f"{active_weight_tag}\\c{word_color}}}{w_upper}{{{reset_tag}}}"
                         )
                     elif animation_type == "pop":
                         pop_pct = 115 if font_scale >= 1.0 else 108
                         text_parts.append(
                             f"{{\\t(0,40,\\fscx{pop_pct}\\fscy{pop_pct})"
                             f"\\t(40,90,\\fscx100\\fscy100)"
-                            f"{active_weight_tag}\\c{word_color}}}{w_upper}{{\\r}}"
+                            f"{active_weight_tag}\\c{word_color}}}{w_upper}{{{reset_tag}}}"
                         )
                     elif animation_type == "glow":
                         text_parts.append(
-                            f"{{\\blur4{active_weight_tag}\\c{word_color}}}{w_upper}{{\\r}}"
+                            f"{{\\blur4{active_weight_tag}\\c{word_color}}}{w_upper}{{{reset_tag}}}"
                         )
                     else:
                         # Default highlight: simple colour change
-                        text_parts.append(f"{{{active_weight_tag}\\c{word_color}}}{w_upper}{{\\r}}")
+                        text_parts.append(f"{{{active_weight_tag}\\c{word_color}}}{w_upper}{{{reset_tag}}}")
                 else:
                     # Not currently speaking — default style colour with optional weight tag
                     if inactive_weight_tag:
-                        text_parts.append(f"{{{inactive_weight_tag}}}{w_upper}{{\\r}}")
+                        text_parts.append(f"{{{inactive_weight_tag}}}{w_upper}{{{reset_tag}}}")
                     else:
                         text_parts.append(w_upper)
 

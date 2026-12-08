@@ -25,7 +25,9 @@ export type CaptionStyle =
   | "neon-cyber"
   | "retro-glitch"
   | "cinema-gold"
-  | "tiktok-hype";
+  | "tiktok-hype"
+  | "fugaz-clean"
+  | "fugaz-gold";
 
 export type AnimationType = "highlight" | "karaoke" | "scale" | "bounce" | "pop" | "glow" | "box";
 
@@ -37,6 +39,54 @@ export type AutoEmojiOption = "off" | "above" | "below";
 export type WeightTransitionOption = "none" | "light-to-bold" | "bold-to-light";
 export type FontStyleOption = "default" | "normal" | "italic";
 export type TextCasingOption = "default" | "uppercase" | "title" | "original";
+export type TranscriptionLanguageOption =
+  | "auto"
+  | "taglish"
+  | "tl"
+  | "en"
+  | "es"
+  | "id"
+  | "ms"
+  | "ja"
+  | "ko"
+  | "zh"
+  | "fr"
+  | "de"
+  | "pt"
+  | "hi";
+export type WhisperModelTier = "turbo" | "accurate" | "fast";
+
+export const TRANSCRIPTION_LANGUAGES: {
+  id: TranscriptionLanguageOption;
+  label: string;
+  hint: string;
+}[] = [
+  { id: "auto", label: "Auto-detect", hint: "Let Whisper detect speech language" },
+  { id: "taglish", label: "Tagalog / Taglish (PH)", hint: "Best for Filipino + English code-switching" },
+  { id: "tl", label: "Tagalog (Pure)", hint: "Locks Tagalog spelling & enclitics" },
+  { id: "en", label: "English", hint: "Locks English speech recognition" },
+  { id: "es", label: "Spanish", hint: "Español" },
+  { id: "id", label: "Indonesian", hint: "Bahasa Indonesia" },
+  { id: "ms", label: "Malay", hint: "Bahasa Melayu" },
+  { id: "ja", label: "Japanese", hint: "日本語" },
+  { id: "ko", label: "Korean", hint: "한국어" },
+  { id: "zh", label: "Chinese", hint: "中文" },
+  { id: "fr", label: "French", hint: "Français" },
+  { id: "de", label: "German", hint: "Deutsch" },
+  { id: "pt", label: "Portuguese", hint: "Português" },
+  { id: "hi", label: "Hindi", hint: "हिन्दी" },
+];
+
+export const WHISPER_MODEL_TIERS: {
+  id: WhisperModelTier;
+  label: string;
+  modelName: string;
+  hint: string;
+}[] = [
+  { id: "turbo", label: "Turbo (Recommended)", modelName: "large-v3-turbo", hint: "Fast GPU + strong Tagalog/Taglish" },
+  { id: "accurate", label: "Max Accuracy (Large v3)", modelName: "large-v3", hint: "Best for heavy Taglish & noisy audio" },
+  { id: "fast", label: "Lightweight (Base)", modelName: "base", hint: "Fastest on CPU, lower Tagalog accuracy" },
+];
 
 export interface FontOption {
   name: string;
@@ -50,6 +100,7 @@ export const TOP_CAPTION_FONTS: FontOption[] = [
   { name: "Plus Jakarta Sans", family: "Plus Jakarta Sans", category: "sans", popularIn: "DOAC Podcast, Modern Brands" },
   { name: "Montserrat", family: "Montserrat", category: "sans", popularIn: "Alex Hormozi, Business Reels" },
   { name: "Arial Black", family: "Arial Black", category: "sans", popularIn: "TikTok Heavy Outline, Bold Shorts" },
+  { name: "Fugaz One", family: "Fugaz One", category: "display", popularIn: "Google Vids, Clean Slanted Shorts & Reels" },
   { name: "Bebas Neue", family: "Bebas Neue", category: "display", popularIn: "MrBeast, High Energy" },
   { name: "Syne", family: "Syne", category: "sans", popularIn: "Vox, Video Essays, Journalism" },
   { name: "Playfair Display", family: "Playfair Display", category: "serif", popularIn: "Iman Gadzhi, Luxury, Finance" },
@@ -83,16 +134,19 @@ export interface CaptionStyleConfig {
   shadowAlpha: number;
   outlineSize: number;
   shadowDepth: number;
+  shadowBlur?: number;
   bold: boolean;
   italic: boolean;
   letterSpacing: number;
   wordSpacing: number;
+  textCasing?: TextCasingOption;
   animationType: AnimationType;
   previewText: string;
   bestFor: string;
   previewFontSize: number;
   previewOutlineSize: number;
   previewShadowDepth: number;
+  previewShadowBlur?: number;
   previewLetterSpacing: number;
 }
 
@@ -122,6 +176,9 @@ export interface CaptionJob {
   progress: number;
   currentPhase: CaptionPhase | null;
   language: string | null;
+  transcriptionLanguage?: TranscriptionLanguageOption | null;
+  whisperModel?: string | null;
+  hotwords?: string | null;
   errorMessage: string | null;
   backendJobId: string | null;
   processingTimeMs: number | null;
@@ -142,6 +199,9 @@ export interface BackendStatusResponse {
   autoEmojis?: AutoEmojiOption | null;
   multiColor?: boolean;
   outlineSize?: number | null;
+  transcriptionLanguage?: TranscriptionLanguageOption | null;
+  whisperModel?: string | null;
+  hotwords?: string | null;
   transcript?: TranscriptData | null;
 }
 
@@ -184,5 +244,11 @@ export interface RerenderJobRequest {
   outlineColor?: string | null;
   outlineSize?: number | null;
   backgroundColor?: string | null;
+}
+
+export interface RetranscribeJobRequest {
+  transcriptionLanguage: TranscriptionLanguageOption;
+  whisperModel: WhisperModelTier;
+  hotwords?: string | null;
 }
 

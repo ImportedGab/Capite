@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Palette, Sparkles, Globe, ArrowRight, Wand2 } from "lucide-react";
+import { Palette, Sparkles, Globe, ArrowRight, Wand2, Languages } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { VideoDropzone } from "~/components/video-dropzone";
 import { CaptionStylePicker } from "~/components/caption-style-picker";
@@ -11,6 +11,7 @@ import type { SavedPresetSettings } from "~/lib/saved-presets";
 import { ProcessingView } from "~/components/processing-view";
 import { submitCaptionJob } from "~/actions/captions";
 import {
+  CAPTION_STYLES,
   CAPTION_STYLE_CONFIGS,
   DEFAULT_CAPTION_STYLE,
   DEFAULT_CAPTION_POSITION,
@@ -23,18 +24,24 @@ import {
   type WeightTransitionOption,
   type FontStyleOption,
   type TextCasingOption,
+  type TranscriptionLanguageOption,
+  type WhisperModelTier,
+  TRANSCRIPTION_LANGUAGES,
+  WHISPER_MODEL_TIERS,
 } from "~/types/caption";
 
 type ViewState = "idle" | "uploading" | "processing" | "complete";
 
+const STYLE_COUNT = CAPTION_STYLES.length;
+
 const trustIndicators = [
-  { icon: Palette, text: "27 motion styles", tint: "bg-iris-100 text-iris-500 dark:bg-iris-500/15 dark:text-iris-300" },
+  { icon: Palette, text: `${STYLE_COUNT} motion styles`, tint: "bg-iris-100 text-iris-500 dark:bg-iris-500/15 dark:text-iris-300" },
   { icon: Sparkles, text: "Word-level script editor", tint: "bg-lemon-100 text-lemon-600 dark:bg-lemon-400/15 dark:text-lemon-300" },
   { icon: Globe, text: "100+ languages", tint: "bg-sky-100 text-sky-500 dark:bg-sky-400/15 dark:text-sky-300" },
 ];
 
 const stats = [
-  { value: "27", label: "Caption styles" },
+  { value: String(STYLE_COUNT), label: "Caption styles" },
   { value: "100+", label: "Languages" },
   { value: "$0", label: "Always free" },
 ];
@@ -77,6 +84,11 @@ export function HeroSection() {
   const [captionPosition, setCaptionPosition] = useState(
     DEFAULT_CAPTION_POSITION,
   );
+  const [transcriptionLanguage, setTranscriptionLanguage] =
+    useState<TranscriptionLanguageOption>("auto");
+  const [whisperModel, setWhisperModel] = useState<WhisperModelTier>("turbo");
+  const [hotwords, setHotwords] = useState<string>("");
+  const [showHotwords, setShowHotwords] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -165,6 +177,13 @@ export function HeroSection() {
     if (backgroundColor) {
       formData.append("backgroundColor", backgroundColor);
     }
+    if (transcriptionLanguage !== "auto") {
+      formData.append("transcriptionLanguage", transcriptionLanguage);
+    }
+    formData.append("whisperModel", whisperModel);
+    if (hotwords.trim()) {
+      formData.append("hotwords", hotwords.trim());
+    }
 
     // Simulate upload progress while the server action runs
     const progressInterval = setInterval(() => {
@@ -249,7 +268,7 @@ export function HeroSection() {
             <span className="text-editorial text-[1.12em] text-ink">
               caption motion
             </span>{" "}
-            that actually holds attention — 27 styles, word-level timing you can
+            that actually holds attention — {STYLE_COUNT} styles, word-level timing you can
             edit, and export in any format.
           </p>
 
@@ -329,6 +348,116 @@ export function HeroSection() {
                           uploadProgress={uploadProgress}
                           disabled={isUploading}
                         />
+
+                        {/* Speech recognition controls (Tagalog / Taglish, model accuracy, boost words) */}
+                        <div className="rounded-xl border border-line bg-surface-2/60 p-3 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+                              <Languages className="h-3.5 w-3.5 text-brand" />
+                              Speech Recognition
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setTranscriptionLanguage(
+                                    transcriptionLanguage === "taglish" ? "auto" : "taglish"
+                                  )
+                                }
+                                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                                  transcriptionLanguage === "taglish"
+                                    ? "border-brand bg-brand/15 text-brand font-semibold"
+                                    : "border-line bg-surface text-ink-muted hover:border-brand/50 hover:text-ink"
+                                }`}
+                                title="Optimize Whisper for Tagalog & Taglish code-switching"
+                              >
+                                {transcriptionLanguage === "taglish"
+                                  ? "✓ Tagalog / Taglish Active"
+                                  : "Quick: Tagalog / Taglish"}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setShowHotwords((v) => !v)}
+                                className="cursor-pointer rounded-full border border-line bg-surface px-2 py-0.5 text-[10.5px] font-medium text-ink-subtle transition-colors hover:border-line-strong hover:text-ink"
+                              >
+                                {showHotwords ? "Hide boost words" : "+ Boost words"}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <div>
+                              <label
+                                htmlFor="speech-language"
+                                className="mb-1 block text-[10.5px] font-medium text-ink-faint"
+                              >
+                                Spoken Language
+                              </label>
+                              <select
+                                id="speech-language"
+                                value={transcriptionLanguage}
+                                onChange={(e) =>
+                                  setTranscriptionLanguage(
+                                    e.target.value as TranscriptionLanguageOption
+                                  )
+                                }
+                                disabled={isUploading}
+                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                              >
+                                {TRANSCRIPTION_LANGUAGES.map((lang) => (
+                                  <option key={lang.id} value={lang.id}>
+                                    {lang.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor="whisper-model"
+                                className="mb-1 block text-[10.5px] font-medium text-ink-faint"
+                              >
+                                Accuracy Model
+                              </label>
+                              <select
+                                id="whisper-model"
+                                value={whisperModel}
+                                onChange={(e) =>
+                                  setWhisperModel(e.target.value as WhisperModelTier)
+                                }
+                                disabled={isUploading}
+                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                              >
+                                {WHISPER_MODEL_TIERS.map((tier) => (
+                                  <option key={tier.id} value={tier.id}>
+                                    {tier.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          {showHotwords && (
+                            <div>
+                              <label
+                                htmlFor="boost-words"
+                                className="mb-1 block text-[10.5px] font-medium text-ink-faint"
+                              >
+                                Boost Words / Names / Slang (optional)
+                              </label>
+                              <input
+                                id="boost-words"
+                                type="text"
+                                value={hotwords}
+                                onChange={(e) => setHotwords(e.target.value)}
+                                disabled={isUploading}
+                                maxLength={300}
+                                placeholder="e.g. Sige, lodi, budol, chika, Jollibee, brand names..."
+                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint outline-none focus:border-brand"
+                              />
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex flex-col gap-3">

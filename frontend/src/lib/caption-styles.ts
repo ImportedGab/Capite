@@ -13,6 +13,7 @@ function buildStyleConfigs(): Record<CaptionStyle, CaptionStyleConfig> {
     const fontSize = raw.fontSize as number;
     const outlineSize = raw.outlineSize as number;
     const shadowDepth = raw.shadowDepth as number;
+    const shadowBlur = (raw.shadowBlur as number | undefined) ?? 0;
     const letterSpacing = raw.letterSpacing as number;
 
     result[id] = {
@@ -20,6 +21,7 @@ function buildStyleConfigs(): Record<CaptionStyle, CaptionStyleConfig> {
       previewFontSize: Math.round(fontSize * PREVIEW_SCALE * 10) / 10,
       previewOutlineSize: Math.round(outlineSize * PREVIEW_SCALE * 10) / 10,
       previewShadowDepth: Math.round(shadowDepth * PREVIEW_SCALE * 10) / 10,
+      previewShadowBlur: Math.round(shadowBlur * PREVIEW_SCALE * 10) / 10,
       previewLetterSpacing: Math.round(letterSpacing * PREVIEW_SCALE * 10) / 10,
     };
   }
@@ -31,6 +33,8 @@ export const CAPTION_STYLES: CaptionStyle[] = [
   "hormozi",
   "mrbeast",
   "crimson-pop",
+  "fugaz-clean",
+  "fugaz-gold",
   "podcast-hook",
   "wealth-hustle",
   "magnates-mystery",

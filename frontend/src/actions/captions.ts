@@ -12,8 +12,10 @@ import type {
   AutoEmojiOption,
   FontStyleOption,
   TextCasingOption,
+  TranscriptionLanguageOption,
   TranscriptData,
   RerenderJobRequest,
+  RetranscribeJobRequest,
 } from "~/types/caption";
 
 function mapPrismaJobToType(job: {
@@ -102,6 +104,9 @@ export async function submitCaptionJob(
     const outlineColor = formData.get("outlineColor") as string | null;
     const outlineSize = formData.get("outlineSize") as string | null;
     const backgroundColor = formData.get("backgroundColor") as string | null;
+    const transcriptionLanguage = formData.get("transcriptionLanguage") as string | null;
+    const whisperModel = formData.get("whisperModel") as string | null;
+    const hotwords = formData.get("hotwords") as string | null;
 
     if (!file) {
       return { error: "No file provided" };
@@ -161,6 +166,15 @@ export async function submitCaptionJob(
     }
     if (backgroundColor) {
       backendFormData.append("backgroundColor", backgroundColor);
+    }
+    if (transcriptionLanguage && transcriptionLanguage !== "auto") {
+      backendFormData.append("transcriptionLanguage", transcriptionLanguage);
+    }
+    if (whisperModel) {
+      backendFormData.append("whisperModel", whisperModel);
+    }
+    if (hotwords && hotwords.trim()) {
+      backendFormData.append("hotwords", hotwords.trim());
     }
 
     const response = await fetch(`${env.BACKEND_URL}/api/process`, {
@@ -226,6 +240,18 @@ function mergeBackendSettings(
       backendData.outlineSize !== undefined
         ? backendData.outlineSize
         : mapped.outlineSize ?? null,
+    transcriptionLanguage:
+      (backendData.transcriptionLanguage as TranscriptionLanguageOption | undefined) ??
+      mapped.transcriptionLanguage ??
+      "auto",
+    whisperModel:
+      backendData.whisperModel !== undefined
+        ? backendData.whisperModel
+        : mapped.whisperModel ?? null,
+    hotwords:
+      backendData.hotwords !== undefined
+        ? backendData.hotwords
+        : mapped.hotwords ?? null,
   };
 }
 
@@ -391,6 +417,47 @@ export async function rerenderCaptionJob(
     return { success: true };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to re-render";
+    return { success: false, error: message };
+  }
+}
+
+export async function retranscribeCaptionJob(
+  jobId: string,
+  payload: RetranscribeJobRequest
+): Promise<{ success: boolean; error?: string }> {
+  const job = await db.captionJob.findUnique({ where: { id: jobId } });
+  if (!job || !job.backendJobId) {
+    return { success: false, error: "Job not found" };
+  }
+
+  try {
+    await db.captionJob.update({
+      where: { id: jobId },
+      data: {
+        status: "processing",
+        currentPhase: "transcribing",
+        progress: 10,
+      },
+    });
+
+    const response = await fetch(
+      `${env.BACKEND_URL}/api/retranscribe/${job.backendJobId}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      const errText = await response.text();
+      return { success: false, error: `Backend re-transcribe error: ${errText}` };
+    }
+
+    return { success: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Failed to re-transcribe";
     return { success: false, error: message };
   }
 }

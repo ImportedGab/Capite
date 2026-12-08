@@ -4,7 +4,7 @@ import pytest
 
 
 def test_all_styles_loaded():
-    """All 27 caption styles should be loaded from config."""
+    """All 29 caption styles should be loaded from config."""
     from caption_styles import CAPTION_STYLES
 
     expected = {
@@ -13,6 +13,7 @@ def test_all_styles_loaded():
         "terminal", "creator-pop", "warm-pastel", "urban-rebel", "nordic-clean",
         "podcast-hook", "wealth-hustle", "magnates-mystery", "typewriter-vibe", "dark-psychology",
         "kapwing-viral", "neon-cyber", "retro-glitch", "cinema-gold", "tiktok-hype",
+        "fugaz-clean", "fugaz-gold",
     }
     assert set(CAPTION_STYLES.keys()) == expected
 
@@ -47,6 +48,21 @@ def test_get_caption_style_returns_config():
     assert ali.id == "ali-abdaal"
     assert ali.animation_type == "pop"
     assert ali.category == "clean-tech"
+
+    fugaz_clean = get_caption_style("fugaz-clean")
+    assert fugaz_clean.font_name == "Fugaz One"
+    assert fugaz_clean.primary_color == "&H00FFFFFF"
+    assert fugaz_clean.highlight_color == "&H00FFFFFF"
+    assert fugaz_clean.outline_size == 0.0
+    assert fugaz_clean.shadow_blur > 0
+    assert fugaz_clean.text_casing == "original"
+    assert fugaz_clean.bold is False
+    assert fugaz_clean.italic is False
+
+    fugaz_gold = get_caption_style("fugaz-gold")
+    assert fugaz_gold.font_name == "Fugaz One"
+    assert fugaz_gold.highlight_color == "&H0015CCFA"  # #FACC15 in ASS BGR
+    assert fugaz_gold.text_casing == "original"
 
 
 def test_get_caption_style_invalid_raises():

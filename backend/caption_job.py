@@ -8,40 +8,80 @@ Runs the full video captioning workflow:
   5. Clean up temp files and mark job completed
 """
 
+import gc
 import json
 import logging
 import os
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 
+import transcript_postprocess
+import transcription_presets
+
 logger = logging.getLogger(__name__)
 
-# Default Whisper model size; override via env var to trade speed vs accuracy.
-_WHISPER_MODEL_SIZE = os.environ.get("WHISPER_MODEL_SIZE", "base")
-_WHISPER_DEVICE = os.environ.get("WHISPER_DEVICE", "cpu")
+# Default Whisper runtime settings; read dynamically so .env / runtime overrides apply.
 _WHISPER_CPU_THREADS = int(os.environ.get("WHISPER_CPU_THREADS", "8"))
 _VIDEO_ENCODER = os.environ.get("CAPITE_VIDEO_ENCODER", "auto").lower()
 
 _whisper_model_lock = threading.Lock()
 _whisper_model_cache = None
+_whisper_model_key: tuple[str, str, str] | None = None
 
 
-def _get_whisper_model():
-    """Return a cached faster-whisper WhisperModel instance."""
-    global _whisper_model_cache
-    if _whisper_model_cache is None:
+def _get_whisper_model(model_size: str | None = None):
+    """Return a cached faster-whisper WhisperModel instance (single-slot VRAM-safe cache)."""
+    global _whisper_model_cache, _whisper_model_key
+
+    resolved_size = transcription_presets.resolve_model_size(model_size)
+    device, compute_type = transcription_presets.detect_whisper_device()
+    desired_key = (resolved_size, device, compute_type)
+
+    if _whisper_model_cache is None or _whisper_model_key != desired_key:
         with _whisper_model_lock:
-            if _whisper_model_cache is None:
+            if _whisper_model_cache is None or _whisper_model_key != desired_key:
+                # Release previous model before loading a new one so 6 GB GPUs never OOM
+                if _whisper_model_cache is not None:
+                    _whisper_model_cache = None
+                    _whisper_model_key = None
+                    gc.collect()
+
+                # Avoid hf-xet stalls on Windows when fetching large model.bin weights
+                os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
                 from faster_whisper import WhisperModel  # type: ignore[import]
 
-                _whisper_model_cache = WhisperModel(
-                    _WHISPER_MODEL_SIZE,
-                    device=_WHISPER_DEVICE,
-                    compute_type="int8",
-                    cpu_threads=_WHISPER_CPU_THREADS,
+                logger.info(
+                    "Loading Whisper model=%s on device=%s (compute_type=%s)",
+                    resolved_size,
+                    device,
+                    compute_type,
                 )
+                try:
+                    _whisper_model_cache = WhisperModel(
+                        resolved_size,
+                        device=device,
+                        compute_type=compute_type,
+                        cpu_threads=_WHISPER_CPU_THREADS,
+                    )
+                    _whisper_model_key = desired_key
+                except Exception as exc:  # noqa: BLE001
+                    if device == "cuda":
+                        logger.warning(
+                            "CUDA WhisperModel init failed (%s); falling back to CPU int8",
+                            exc,
+                        )
+                        _whisper_model_cache = WhisperModel(
+                            resolved_size,
+                            device="cpu",
+                            compute_type="int8",
+                            cpu_threads=_WHISPER_CPU_THREADS,
+                        )
+                        _whisper_model_key = (resolved_size, "cpu", "int8")
+                    else:
+                        raise
     return _whisper_model_cache
 
 
@@ -90,39 +130,104 @@ def probe_video(video_path: str) -> tuple[int, int, float]:
     return width, height, duration
 
 
-def transcribe_audio(video_path: str) -> dict:
+def preprocess_audio_for_whisper(video_path: str) -> str | None:
+    """Extract a clean 16 kHz mono speech-normalized WAV for Whisper transcription.
+
+    Applies gentle high-pass/low-pass speech band filtering and dynamic audio
+    normalization to clarify voiceovers over background music without touching
+    the original video file. Returns temp WAV path, or ``None`` on fallback.
+    """
+    enabled = os.environ.get("CAPITE_AUDIO_PREPROCESS", "true").strip().lower()
+    if enabled in ("0", "false", "no", "off"):
+        return None
+    if not video_path or not os.path.isfile(video_path):
+        return None
+
+    fd, wav_path = tempfile.mkstemp(prefix="capite_stt_", suffix=".wav")
+    os.close(fd)
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i", video_path,
+        "-vn",
+        "-ac", "1",
+        "-ar", "16000",
+        "-af", "highpass=f=80,lowpass=f=7600,dynaudnorm=f=150:g=15",
+        "-c:a", "pcm_s16le",
+        wav_path,
+    ]
+    try:
+        subprocess.run(cmd, capture_output=True, text=True, check=True)
+        if os.path.isfile(wav_path) and os.path.getsize(wav_path) > 1000:
+            return wav_path
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("Audio preprocessing skipped, using original source: %s", exc)
+
+    if os.path.exists(wav_path):
+        try:
+            os.unlink(wav_path)
+        except OSError:
+            pass
+    return None
+
+
+def transcribe_audio(
+    video_path: str,
+    *,
+    transcription_language: str | None = None,
+    whisper_model: str | None = None,
+    hotwords: str | None = None,
+) -> dict:
     """Transcribe *video_path* using faster-whisper with word-level timestamps.
 
+    Supports explicit language / Taglish presets, custom vocabulary ``hotwords``,
+    selectable Whisper model sizes, speech audio preprocessing, and Tagalog
+    post-processing (hallucination filtering & fragmented token merging).
+
     Returns a dict with keys:
-        language  (str)   – detected language code, e.g. "en"
+        language  (str)   – detected or forced language code, e.g. "tl", "en"
         segments  (list)  – list of segment dicts, each containing:
             start, end, text, words (list of word dicts with start/end/word)
-
-    The model size is controlled by the ``WHISPER_MODEL_SIZE`` environment
-    variable (default: "base").
     """
-    model = _get_whisper_model()
-    segments_iter, info = model.transcribe(
-        video_path,
-        word_timestamps=True,
-        vad_filter=True,
+    model = _get_whisper_model(whisper_model)
+    transcribe_opts = transcription_presets.build_transcribe_options(
+        transcription_language=transcription_language,
+        hotwords=hotwords,
     )
 
-    segments = []
-    for seg in segments_iter:
-        words = []
-        for w in (seg.words or []):
-            words.append({"word": w.word, "start": w.start, "end": w.end})
-        segments.append({
-            "start": seg.start,
-            "end": seg.end,
-            "text": seg.text.strip(),
-            "words": words,
-        })
+    preprocessed_wav = preprocess_audio_for_whisper(video_path)
+    audio_input = preprocessed_wav or video_path
+
+    try:
+        segments_iter, info = model.transcribe(audio_input, **transcribe_opts)
+
+        raw_segments = []
+        for seg in segments_iter:
+            words = []
+            for w in (seg.words or []):
+                words.append({"word": w.word, "start": w.start, "end": w.end})
+            raw_segments.append({
+                "start": seg.start,
+                "end": seg.end,
+                "text": seg.text.strip(),
+                "words": words,
+                "no_speech_prob": getattr(seg, "no_speech_prob", None),
+                "avg_logprob": getattr(seg, "avg_logprob", None),
+            })
+    finally:
+        if preprocessed_wav and os.path.exists(preprocessed_wav):
+            try:
+                os.unlink(preprocessed_wav)
+            except OSError:
+                pass
+
+    cleaned_segments = transcript_postprocess.clean_transcript_segments(raw_segments)
+    detected_lang = getattr(info, "language", None) or transcribe_opts.get("language") or "en"
 
     return {
-        "language": info.language,
-        "segments": segments,
+        "language": detected_lang,
+        "segments": cleaned_segments,
     }
 
 
@@ -225,6 +330,7 @@ def burn_subtitles(
     *,
     emoji_track_path: str | None = None,
     emoji_y_pos: int | None = None,
+    fonts_dir: str | None = None,
 ) -> bool:
     """Burn ASS subtitles (and optional single-track RGBA emoji overlay) into *video_path*.
 
@@ -233,7 +339,19 @@ def burn_subtitles(
     """
     _check_ass_filter_available()
 
+    resolved_fonts_dir = fonts_dir
+    if resolved_fonts_dir is None:
+        import font_manager
+
+        resolved_fonts_dir = font_manager.resolve_fonts_dir_for_ass(ass_path)
+
     escaped_ass = _escape_ffmpeg_filter_path(ass_path)
+    if resolved_fonts_dir and os.path.isdir(resolved_fonts_dir):
+        escaped_fonts = _escape_ffmpeg_filter_path(resolved_fonts_dir)
+        ass_filter = f"ass='{escaped_ass}':fontsdir='{escaped_fonts}'"
+    else:
+        ass_filter = f"ass='{escaped_ass}'"
+
     if emoji_track_path and os.path.isfile(emoji_track_path):
         y_val = emoji_y_pos if emoji_y_pos is not None else 1200
         base_cmd = [
@@ -243,7 +361,7 @@ def burn_subtitles(
             "-i", emoji_track_path,
             "-filter_complex",
             (
-                f"[0:v]format=yuv420p,ass='{escaped_ass}'[vsub];"
+                f"[0:v]format=yuv420p,{ass_filter}[vsub];"
                 f"[vsub][1:v]overlay=x=(W-w)/2:y={y_val}:format=auto:eof_action=pass:shortest=0[vout]"
             ),
             "-map", "[vout]",
@@ -254,7 +372,7 @@ def burn_subtitles(
             "ffmpeg",
             "-y",
             "-i", video_path,
-            "-vf", f"format=yuv420p,ass='{escaped_ass}'",
+            "-vf", f"format=yuv420p,{ass_filter}",
         ]
 
     nvenc_cmd = base_cmd + [
@@ -368,6 +486,9 @@ def process_caption_job(
     outline_size: float | None = None,
     auto_emojis: str | None = None,
     multi_color: bool = False,
+    transcription_language: str | None = None,
+    whisper_model: str | None = None,
+    hotwords: str | None = None,
 ) -> None:
     """Run the full captioning pipeline for a job.
 
@@ -405,7 +526,15 @@ def process_caption_job(
         # ------------------------------------------------------------------
         # Phase 2: transcribe
         # ------------------------------------------------------------------
-        transcript = transcribe_audio(video_path)
+        if transcription_language or whisper_model or hotwords:
+            transcript = transcribe_audio(
+                video_path,
+                transcription_language=transcription_language,
+                whisper_model=whisper_model,
+                hotwords=hotwords,
+            )
+        else:
+            transcript = transcribe_audio(video_path)
         language = transcript.get("language", "en")
         storage.update_status(job_id, language=language, progress=40, transcript=transcript)
 
@@ -662,4 +791,141 @@ def rerender_caption_job(
         processing_time_ms=int((time.time() - start_time) * 1000),
     )
     return True
+
+
+def retranscribe_caption_job(
+    storage,
+    job_id: str,
+    data_dir: str,
+    *,
+    transcription_language: str | None = None,
+    whisper_model: str | None = None,
+    hotwords: str | None = None,
+) -> bool:
+    """Re-run Whisper speech-to-text on an existing job's source video and re-burn captions.
+
+    Preserves all existing typography, color, position, and emoji settings while
+    replacing the transcript with a fresh transcription using the requested
+    language preset, model size, and boost vocabulary.
+    """
+    job = storage.get_job(job_id)
+    if not job:
+        raise ValueError(f"Job {job_id} not found")
+
+    video_path = job.get("video_path")
+    if not video_path or not os.path.isfile(video_path):
+        raise FileNotFoundError(f"Source video {video_path} not found")
+
+    start_time = time.time()
+    storage.update_status(job_id, status="processing", phase="transcribing", progress=10)
+
+    final_trans_lang = (
+        transcription_presets.normalize_transcription_language(transcription_language)
+        if transcription_language is not None
+        else job.get("transcription_language", "auto")
+    )
+    final_model = (
+        transcription_presets.resolve_model_size(whisper_model)
+        if whisper_model
+        else job.get("whisper_model")
+    )
+    final_hotwords = (
+        hotwords.strip() if isinstance(hotwords, str) else job.get("hotwords")
+    ) or None
+
+    width, height, duration = probe_video(video_path)
+    storage.update_status(job_id, duration=duration, progress=20)
+
+    transcript = transcribe_audio(
+        video_path,
+        transcription_language=final_trans_lang,
+        whisper_model=final_model,
+        hotwords=final_hotwords,
+    )
+    language = transcript.get("language", "en")
+
+    storage.update_job(
+        job_id,
+        transcription_language=final_trans_lang,
+        whisper_model=final_model,
+        hotwords=final_hotwords or "",
+        language=language,
+        transcript=transcript,
+    )
+    storage.update_status(
+        job_id,
+        status="processing",
+        phase="burning",
+        progress=55,
+        language=language,
+        transcript=transcript,
+    )
+
+    output_dir = os.path.join(data_dir, "output", job_id)
+    os.makedirs(output_dir, exist_ok=True)
+    transcript_json_path = os.path.join(output_dir, "transcript.json")
+    with open(transcript_json_path, "w", encoding="utf-8") as fh:
+        json.dump(transcript, fh, indent=2, ensure_ascii=False)
+
+    ass_path = os.path.join(output_dir, "subtitles.ass")
+    output_path = os.path.join(output_dir, "captioned.mp4")
+
+    generate_ass_from_transcript(
+        transcript=transcript,
+        duration=duration,
+        output_path=ass_path,
+        caption_style=job.get("caption_style", "hormozi"),
+        caption_position=job.get("caption_position", 10),
+        language=language,
+        video_width=width,
+        video_height=height,
+        custom_font=job.get("custom_font"),
+        font_weight=job.get("font_weight"),
+        weight_transition=job.get("weight_transition", "none"),
+        primary_color=job.get("primary_color"),
+        highlight_color=job.get("highlight_color"),
+        outline_color=job.get("outline_color"),
+        background_color=job.get("background_color"),
+        font_style=job.get("font_style"),
+        text_casing=job.get("text_casing"),
+        font_size=job.get("font_size", 100),
+        caption_mode=job.get("caption_mode", "phrase"),
+        outline_size=job.get("outline_size"),
+        multi_color=bool(job.get("multi_color", False)),
+    )
+
+    storage.update_status(job_id, phase="finalizing", progress=90)
+
+    emoji_track, emoji_y = _prepare_emoji_overlay(
+        transcript,
+        duration,
+        data_dir,
+        output_dir,
+        job.get("auto_emojis", "off"),
+        job.get("caption_position", 10),
+        height,
+        job.get("font_size", 100),
+        job.get("caption_mode", "phrase"),
+    )
+    if emoji_track:
+        burn_subtitles(
+            video_path,
+            ass_path,
+            output_path,
+            emoji_track_path=emoji_track,
+            emoji_y_pos=emoji_y,
+        )
+    else:
+        burn_subtitles(video_path, ass_path, output_path)
+
+    storage.update_status(
+        job_id,
+        status="completed",
+        progress=100,
+        language=language,
+        output_path=output_path,
+        processing_time_ms=int((time.time() - start_time) * 1000),
+    )
+    return True
+
 

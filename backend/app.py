@@ -15,8 +15,11 @@ from flask_cors import CORS
 
 from caption_styles import is_valid_caption_style
 from job_storage import JobStorage
+import transcription_presets
 
 load_dotenv()
+# Avoid hf-xet stalls on Windows when downloading large Whisper model weights
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
 
 # Allowed video file extensions
 ALLOWED_EXTENSIONS = {".mp4", ".mov", ".webm"}
@@ -191,6 +194,17 @@ def create_app(testing: bool = False) -> Flask:
                 outline_size = None
         background_color = request.form.get("backgroundColor") or None
 
+        # --- Optional speech recognition settings ---
+        raw_trans_lang = request.form.get("transcriptionLanguage") or request.form.get("language")
+        transcription_language = transcription_presets.normalize_transcription_language(raw_trans_lang)
+        raw_whisper_model = request.form.get("whisperModel")
+        whisper_model = (
+            transcription_presets.resolve_model_size(raw_whisper_model)
+            if raw_whisper_model
+            else None
+        )
+        hotwords = (request.form.get("hotwords") or "").strip()[:500] or None
+
         # --- Create job ---
         job_id = storage.create_job(
             video_path=video_path,
@@ -212,6 +226,9 @@ def create_app(testing: bool = False) -> Flask:
             outline_size=outline_size,
             auto_emojis=auto_emojis,
             multi_color=multi_color,
+            transcription_language=transcription_language,
+            whisper_model=whisper_model,
+            hotwords=hotwords,
         )
 
         # --- Start background processing (skipped in test mode) ---
@@ -250,6 +267,9 @@ def create_app(testing: bool = False) -> Flask:
             "autoEmojis": job.get("auto_emojis", "off"),
             "multiColor": bool(job.get("multi_color", False)),
             "outlineSize": job.get("outline_size"),
+            "transcriptionLanguage": job.get("transcription_language", "auto"),
+            "whisperModel": job.get("whisper_model"),
+            "hotwords": job.get("hotwords"),
             "transcript": transcript,
             "createdAt": job["created_at"],
             "updatedAt": job["updated_at"],
@@ -386,6 +406,73 @@ def create_app(testing: bool = False) -> Flask:
             thread = threading.Thread(target=_thread_target, daemon=True)
             thread.start()
             return jsonify({"jobId": job_id, "status": "processing"}), 200
+
+    @app.post("/api/retranscribe/<job_id>")
+    def retranscribe(job_id: str):
+        storage: JobStorage = app.config["STORAGE"]
+        job = storage.get_job(job_id)
+        if job is None:
+            return jsonify({"error": "Job not found"}), 404
+
+        video_path = job.get("video_path")
+        if not video_path or not os.path.isfile(video_path):
+            return jsonify({"error": "Source video is no longer available for re-transcription"}), 404
+
+        data_dir: str = app.config["DATA_DIR"]
+        payload = request.get_json(silent=True) or {}
+
+        raw_lang = payload.get("transcriptionLanguage")
+        transcription_language = (
+            transcription_presets.normalize_transcription_language(raw_lang)
+            if raw_lang is not None
+            else job.get("transcription_language", "auto")
+        )
+        raw_model = payload.get("whisperModel")
+        whisper_model = (
+            transcription_presets.resolve_model_size(raw_model)
+            if raw_model
+            else job.get("whisper_model")
+        )
+        hotwords = (
+            str(payload.get("hotwords", "")).strip()[:500] or None
+            if "hotwords" in payload
+            else job.get("hotwords")
+        )
+
+        is_sync = request.args.get("sync", "").lower() == "true" or app.config.get("TESTING", False)
+
+        def _do_retranscribe():
+            from caption_job import retranscribe_caption_job
+
+            retranscribe_caption_job(
+                storage,
+                job_id,
+                data_dir,
+                transcription_language=transcription_language,
+                whisper_model=whisper_model,
+                hotwords=hotwords,
+            )
+
+        if is_sync:
+            try:
+                _do_retranscribe()
+                return jsonify({"jobId": job_id, "status": "completed"}), 200
+            except Exception as exc:
+                storage.update_status(job_id, status="failed", error=str(exc))
+                return jsonify({"error": str(exc)}), 500
+
+        storage.update_status(job_id, status="processing", phase="transcribing", progress=10)
+
+        def _thread_target():
+            with app.app_context():
+                try:
+                    _do_retranscribe()
+                except Exception as exc:
+                    storage.update_status(job_id, status="failed", error=str(exc))
+
+        thread = threading.Thread(target=_thread_target, daemon=True)
+        thread.start()
+        return jsonify({"jobId": job_id, "status": "processing"}), 200
 
     @app.get("/api/export/<job_id>")
     def export_subtitles(job_id: str):
@@ -587,6 +674,9 @@ def _start_processing_thread(app: Flask, job_id: str) -> None:
                     outline_size=job.get("outline_size"),
                     auto_emojis=job.get("auto_emojis", "off"),
                     multi_color=bool(job.get("multi_color", False)),
+                    transcription_language=job.get("transcription_language", "auto"),
+                    whisper_model=job.get("whisper_model"),
+                    hotwords=job.get("hotwords"),
                 )
             except Exception as exc:  # noqa: BLE001
                 storage.update_status(job_id, status="failed", error=str(exc))

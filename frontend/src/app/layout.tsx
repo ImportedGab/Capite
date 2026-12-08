@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     template: "%s · Capite",
   },
   description:
-    "Free, open-source AI video caption generator. Create editable, animated subtitles with local faster-whisper transcription, 27 motion styles, and MP4/SRT/VTT/ASS exports.",
+    "Free, open-source AI video caption generator. Create editable, animated subtitles with local faster-whisper transcription, 29 motion styles, and MP4/SRT/VTT/ASS exports.",
   metadataBase: publicSiteUrl,
   applicationName: "Capite",
   authors: [{ name: "Muhammad Muneeb Khan", url: repositoryUrl }],
@@ -74,7 +74,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Capite — Free, Self-Hosted AI Video Caption Generator",
     description:
-      "Create editable, animated captions locally with faster-whisper, 27 motion styles, and standard subtitle exports.",
+      "Create editable, animated captions locally with faster-whisper, 29 motion styles, and standard subtitle exports.",
     type: "website",
     siteName: "Capite",
     ...(publicSiteUrl
@@ -120,7 +120,7 @@ export default function RootLayout({
         />
         <link
           rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Bebas+Neue&family=Cinzel:wght@400;700;900&family=Inter:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:ital,wght@0,300..800;1,300..800&family=Montserrat:ital,wght@0,300..900;1,300..900&family=Orbitron:wght@500;700;900&family=Outfit:wght@300..900&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=Poppins:ital,wght@0,300..900;1,300..900&family=Rubik:ital,wght@0,400..900;1,400..900&family=Space+Grotesk:wght@400..700&family=Syne:wght@400;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Anton&family=Bangers&family=Bebas+Neue&family=Cinzel:wght@400;700;900&family=Fugaz+One&family=Inter:ital,wght@0,300..900;1,300..900&family=JetBrains+Mono:ital,wght@0,300..800;1,300..800&family=Montserrat:ital,wght@0,300..900;1,300..900&family=Orbitron:wght@500;700;900&family=Outfit:wght@300..900&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=Poppins:ital,wght@0,300..900;1,300..900&family=Rubik:ital,wght@0,400..900;1,400..900&family=Space+Grotesk:wght@400..700&family=Syne:wght@400;600;700;800&display=swap"
         />
       </head>
       <body className="antialiased">
