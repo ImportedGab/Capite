@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Play,
   Pause,
   Volume2,
   VolumeX,
   Maximize2,
+  Minimize2,
   Sparkles,
   Gauge,
   FastForward,
@@ -14,6 +15,7 @@ import {
   Download,
   Loader2,
 } from "lucide-react";
+import { computeCalibratedPreviewMetrics } from "~/lib/caption-styles";
 import type {
   TranscriptData,
   CaptionStyleConfig,
@@ -116,7 +118,58 @@ export function VideoOverlayPlayer({
   };
 
   const [isMuted, setIsMuted] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [renderedVideoBox, setRenderedVideoBox] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const updateRenderedVideoBox = useCallback(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    const rect = v.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+
+    const vw = v.videoWidth || 1080;
+    const vh = v.videoHeight || 1920;
+    const boxRatio = rect.width / rect.height;
+    const vidRatio = vw / vh;
+
+    if (vidRatio > boxRatio) {
+      // Letterboxed top/bottom
+      setRenderedVideoBox({
+        width: rect.width,
+        height: rect.width / vidRatio,
+      });
+    } else {
+      // Pillarboxed left/right (e.g. 9:16 vertical inside 16:9 container)
+      setRenderedVideoBox({
+        width: rect.height * vidRatio,
+        height: rect.height,
+      });
+    }
+  }, [videoRef]);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(document.fullscreenElement === containerRef.current);
+      requestAnimationFrame(updateRenderedVideoBox);
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+    };
+  }, [updateRenderedVideoBox]);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v) return;
+    updateRenderedVideoBox();
+    const ro = new ResizeObserver(updateRenderedVideoBox);
+    ro.observe(v);
+    return () => ro.disconnect();
+  }, [videoRef, updateRenderedVideoBox, isFullscreen]);
 
   // Compute active segment and active word
   const activeSegment = transcript?.segments?.find(
@@ -181,40 +234,55 @@ export function VideoOverlayPlayer({
     return word.toUpperCase();
   };
 
-  // Outline shadow string for text
+  // Calibrated libass-accurate metrics based on the actual rendered video height
+  const effectiveVideoHeight = renderedVideoBox?.height ?? 480;
+  const calibrated = computeCalibratedPreviewMetrics(
+    styleConfig,
+    effectiveVideoHeight,
+    fontSize,
+    outlineSize,
+  );
+
+  // Outline & shadow string matching libass rendering
   const strokeColor = effectiveOutline || "#000000";
-  const strokePx =
-    outlineSize !== null && outlineSize !== undefined
-      ? +(outlineSize * 0.4).toFixed(1)
-      : +(styleConfig.outlineSize * 0.4).toFixed(1);
-  const softShadowBlur = styleConfig.shadowBlur
-    ? Math.max(6, Math.round(styleConfig.shadowBlur * 1.1))
-    : 6;
-  const softShadowY = Math.max(2, +(styleConfig.shadowDepth * 0.45).toFixed(1));
+  const strokePx = calibrated.outlinePx;
+  const softShadowBlur = calibrated.shadowBlurPx > 0
+    ? +(Math.max(calibrated.shadowBlurPx * 2.2, 2.5)).toFixed(2)
+    : +(Math.max(calibrated.shadowDepthPx * 1.8, 2)).toFixed(2);
+  const softShadowY = calibrated.shadowDepthPx;
+  const diag = +(strokePx * 0.7071).toFixed(2);
   const textShadowStyle =
     strokeColor.toLowerCase() === "none"
       ? "none"
-      : strokePx <= 0
-      ? `0 ${softShadowY}px ${softShadowBlur}px rgba(0,0,0,0.78), 0 ${Math.max(1, +(softShadowY * 0.4).toFixed(1))}px ${Math.max(3, Math.round(softShadowBlur * 0.45))}px rgba(0,0,0,0.5)`
+      : strokePx <= 0.05
+      ? softShadowY > 0.05
+        ? `0 ${softShadowY}px ${softShadowBlur}px rgba(0,0,0,0.75), 0 ${+(Math.max(0.6, softShadowY * 0.45)).toFixed(2)}px ${+(Math.max(1.2, softShadowBlur * 0.45)).toFixed(2)}px rgba(0,0,0,0.48)`
+        : "none"
       : `
-    -${strokePx}px -${strokePx}px 0 ${strokeColor},
-     ${strokePx}px -${strokePx}px 0 ${strokeColor},
-    -${strokePx}px  ${strokePx}px 0 ${strokeColor},
-     ${strokePx}px  ${strokePx}px 0 ${strokeColor},
+    -${diag}px -${diag}px 0 ${strokeColor},
+     ${diag}px -${diag}px 0 ${strokeColor},
+    -${diag}px  ${diag}px 0 ${strokeColor},
+     ${diag}px  ${diag}px 0 ${strokeColor},
      0 -${strokePx}px 0 ${strokeColor},
      0  ${strokePx}px 0 ${strokeColor},
     -${strokePx}px  0 0 ${strokeColor},
      ${strokePx}px  0 0 ${strokeColor},
-     0 3px 6px rgba(0,0,0,0.7)
+     0 ${softShadowY}px ${+(softShadowY * 1.8).toFixed(2)}px rgba(0,0,0,0.62)
   `;
 
   return (
     <div
       ref={containerRef}
-      className="relative flex flex-col overflow-hidden rounded-2xl bg-black shadow-xl"
+      className={`relative flex flex-col overflow-hidden bg-black shadow-xl ${
+        isFullscreen ? "h-screen w-screen rounded-none" : "rounded-2xl"
+      }`}
     >
       {/* Video Container */}
-      <div className="relative aspect-video w-full max-h-[65vh] flex items-center justify-center bg-black">
+      <div
+        className={`relative flex w-full items-center justify-center bg-black ${
+          isFullscreen ? "min-h-0 flex-1" : "aspect-video max-h-[65vh]"
+        }`}
+      >
         <video
           ref={videoRef}
           src={videoUrl}
@@ -227,30 +295,38 @@ export function VideoOverlayPlayer({
             if (videoRef.current) {
               videoRef.current.playbackRate = playbackSpeed;
             }
+            updateRenderedVideoBox();
           }}
           onEnded={() => {
             if (videoRef.current) videoRef.current.currentTime = 0;
           }}
         />
 
-        {/* Live Motion Subtitle Overlay */}
+        {/* Live Motion Subtitle Overlay anchored to the exact rendered video frame */}
         {showLiveOverlay && activeSegment && (
           <div
-            className="pointer-events-none absolute left-0 right-0 z-20 flex justify-center px-6 transition-all duration-150"
+            className="pointer-events-none absolute z-20"
             style={{
-              bottom: `${captionPosition}%`,
+              width: renderedVideoBox ? `${renderedVideoBox.width}px` : "100%",
+              height: renderedVideoBox ? `${renderedVideoBox.height}px` : "100%",
             }}
           >
             <div
-              className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center tracking-wide max-w-[85%]"
+              className="absolute right-0 left-0 flex justify-center px-[4%] transition-all duration-100"
               style={{
-                fontFamily: `"${fontFam}", "${styleConfig.fontNameFallback}", sans-serif`,
-                fontWeight: isBold ? 800 : 400,
-                fontSize: `calc(clamp(1.1rem, 2.2vw, 1.8rem) * ${(fontSize / 100).toFixed(2)})`,
-                lineHeight: 1.25,
-                textShadow: textShadowStyle,
+                bottom: `${captionPosition}%`,
               }}
             >
+              <div
+                className="flex max-w-full flex-wrap items-center justify-center gap-x-[0.28em] gap-y-[0.06em] text-center leading-[1.12]"
+                style={{
+                  fontFamily: `"${fontFam}", "${styleConfig.fontNameFallback}", sans-serif`,
+                  fontWeight: isBold ? 700 : 400,
+                  fontSize: `${calibrated.fontPx}px`,
+                  letterSpacing: `${calibrated.letterSpacingPx}px`,
+                  textShadow: textShadowStyle,
+                }}
+              >
               {(() => {
                 const words = activeSegment.words;
                 if (!words || words.length === 0) {
@@ -299,10 +375,12 @@ export function VideoOverlayPlayer({
                   return (
                     <span
                       key={actualIdx}
-                      className={`${activeMotionClass} transition-colors duration-100 px-1 rounded`}
+                      className={`${activeMotionClass} transition-colors duration-100 rounded`}
                       style={{
                         backgroundColor:
                           isActive && animationType === "box" ? effectiveBg : "transparent",
+                        padding:
+                          isActive && animationType === "box" ? "0.08em 0.25em" : undefined,
                         color:
                           isActive && animationType === "box"
                             ? effectivePrimary
@@ -314,6 +392,7 @@ export function VideoOverlayPlayer({
                   );
                 });
               })()}
+              </div>
             </div>
           </div>
         )}
@@ -331,7 +410,7 @@ export function VideoOverlayPlayer({
       </div>
 
       {/* Control Bar */}
-      <div className="flex flex-col gap-2 border-t border-white/10 bg-gray-950/95 px-4 py-3 text-white backdrop-blur-md">
+      <div className="flex shrink-0 flex-col gap-2 border-t border-white/10 bg-gray-950/95 px-4 py-3 text-white backdrop-blur-md">
         {/* Scrub Timeline */}
         <div className="flex items-center gap-3">
           <span className="text-xs font-mono text-gray-400">
@@ -435,9 +514,13 @@ export function VideoOverlayPlayer({
             <button
               onClick={handleFullscreen}
               className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-white/10 hover:text-white"
-              title="Fullscreen"
+              title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
             >
-              <Maximize2 className="h-4 w-4" />
+              {isFullscreen ? (
+                <Minimize2 className="h-4 w-4" />
+              ) : (
+                <Maximize2 className="h-4 w-4" />
+              )}
             </button>
 
             {/* Download Video */}

@@ -374,3 +374,64 @@
 .caption-word-active-scale  { display: inline-block; transform: scale(1.1); }
 .caption-word-active-glow   { display: inline-block; filter: drop-shadow(0 0 8px currentColor); }
 .caption-word-active-box    { display: inline-block; transform: scale(1.05); }
+
+/* Watermelon bite loader for rendering & processing states */
+.watermelon-loader {
+  width: 80px;
+  height: 40px;
+  border-radius: 0 0 100px 100px;
+  border: 5px solid #538a2d;
+  border-top: 0;
+  box-sizing: border-box;
+  background:
+    radial-gradient(farthest-side at top, #0000 calc(100% - 5px), #e7ef9d calc(100% - 4px)),
+    radial-gradient(2px 3px, #5c4037 89%, #0000) 0 0 / 17px 12px,
+    #ff1643;
+  --c: radial-gradient(farthest-side, #000 94%, #0000);
+  mask-image:
+    linear-gradient(#000 0 0),
+    var(--c),
+    var(--c),
+    var(--c),
+    var(--c),
+    var(--c),
+    var(--c);
+  mask-position:
+    0 0,
+    12px -8px,
+    29px -8px,
+    45px -6px,
+    22px -2px,
+    34px 6px,
+    21px 6px;
+  mask-repeat: no-repeat;
+  mask-composite: subtract, add, add, add, add, add, add;
+  mask-size: 100% 100%, 0px 0px, 0px 0px, 0px 0px, 0px 0px, 0px 0px, 0px 0px;
+  animation: watermelon-bite 3s infinite;
+  filter: drop-shadow(0 6px 16px rgba(255, 22, 67, 0.22));
+}
+
+@keyframes watermelon-bite {
+  0% {
+    mask-size: 100% 100%, 0px 0px, 0px 0px, 0px 0px, 0px 0px, 0px 0px, 0px 0px;
+  }
+  15% {
+    mask-size: 100% 100%, 20px 20px, 0px 0px, 0px 0px, 0px 0px, 0px 0px, 0px 0px;
+  }
+  30% {
+    mask-size: 100% 100%, 20px 20px, 20px 20px, 0px 0px, 0px 0px, 0px 0px, 0px 0px;
+  }
+  45% {
+    mask-size: 100% 100%, 20px 20px, 20px 20px, 20px 20px, 0px 0px, 0px 0px, 0px 0px;
+  }
+  60% {
+    mask-size: 100% 100%, 20px 20px, 20px 20px, 20px 20px, 20px 20px, 0px 0px, 0px 0px;
+  }
+  75% {
+    mask-size: 100% 100%, 20px 20px, 20px 20px, 20px 20px, 20px 20px, 20px 20px, 0px 0px;
+  }
+  90%,
+  100% {
+    mask-size: 100% 100%, 20px 20px, 20px 20px, 20px 20px, 20px 20px, 20px 20px, 20px 20px;
+  }
+}

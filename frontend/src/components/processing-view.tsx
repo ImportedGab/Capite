@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle, Loader2, Upload, Mic, Film, Download } from "lucide-react";
+import { CheckCircle, Upload, Mic, Film, Download } from "lucide-react";
 import { getCaptionJobStatus } from "~/actions/captions";
 import type { CaptionJob, CaptionPhase } from "~/types/caption";
 
@@ -92,18 +92,25 @@ export function ProcessingView({ jobId, onComplete, onError }: ProcessingViewPro
 
   return (
     <div className="space-y-6">
-      <div className="relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-line bg-canvas py-12">
-        <div className="animate-scan-line absolute inset-y-0 w-px bg-gradient-to-b from-transparent via-brand to-transparent opacity-60" />
-
-        <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-ink-muted">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />
-          {getPhaseLabel(currentPhase)}
+      <div className="relative flex flex-col items-center justify-center gap-5 overflow-hidden rounded-xl border border-line bg-canvas px-6 py-11">
+        {/* Scaled watermelon loader preserving exact pixel mask ratios */}
+        <div className="flex h-[56px] w-[112px] items-center justify-center">
+          <div
+            className="watermelon-loader origin-center scale-125"
+            role="status"
+            aria-label={getPhaseLabel(currentPhase)}
+          />
         </div>
 
-        <span className="numeric text-5xl font-semibold tracking-tight text-ink">
-          {progress}
-          <span className="ml-0.5 text-xl text-ink-subtle">%</span>
-        </span>
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <span className="numeric text-3xl font-semibold tracking-tight text-ink">
+            {progress}
+            <span className="ml-0.5 text-base font-normal text-ink-subtle">%</span>
+          </span>
+          <span className="text-xs font-medium text-ink-muted">
+            {getPhaseLabel(currentPhase)}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-4 gap-2">

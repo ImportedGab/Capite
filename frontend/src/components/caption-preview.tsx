@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Moon, Sun, Grid3X3 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Film, Moon, Sun, Grid3X3 } from "lucide-react";
 import { cn } from "~/lib/utils";
-import { CAPTION_POSITION_MIN, CAPTION_POSITION_MAX } from "~/lib/caption-styles";
+import {
+  CAPTION_POSITION_MIN,
+  CAPTION_POSITION_MAX,
+  computeCalibratedPreviewMetrics,
+} from "~/lib/caption-styles";
 import type {
   CaptionStyleConfig,
   CaptionModeOption,
@@ -18,6 +22,7 @@ interface CaptionPreviewProps {
   style: CaptionStyleConfig;
   position: number;
   onPositionChange: (position: number) => void;
+  videoFile?: File | null;
   customFont?: string | null;
   fontSize?: number;
   captionMode?: CaptionModeOption;
@@ -40,13 +45,7 @@ const POSITION_PRESETS = [
   { label: "Top", value: 45 },
 ] as const;
 
-type BackdropScene = "dark" | "light" | "grid";
-
-const BACKDROP_SCENES = [
-  { id: "dark" as const, label: "Dark", icon: Moon },
-  { id: "light" as const, label: "Light", icon: Sun },
-  { id: "grid" as const, label: "Grid", icon: Grid3X3 },
-];
+type BackdropScene = "video" | "dark" | "light" | "grid";
 
 const DEMO_EMOJIS = [
   "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif",
@@ -55,29 +54,29 @@ const DEMO_EMOJIS = [
   "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3af/512.gif",
 ];
 
-function buildLibassTextShadow(
+function buildCalibratedTextShadow(
   outlineColor: string,
-  outlineSize: number,
-  shadowDepth: number,
+  outlinePx: number,
+  shadowDepthPx: number,
   isGlow?: boolean,
   glowColor?: string,
-  shadowBlur?: number,
+  shadowBlurPx?: number,
 ): string {
   if (!outlineColor || outlineColor.toLowerCase() === "none") {
     return "none";
   }
-  if (outlineSize <= 0) {
-    if (shadowDepth <= 0) return "none";
+  if (outlinePx <= 0.05) {
+    if (shadowDepthPx <= 0.05) return "none";
     const blur =
-      shadowBlur && shadowBlur > 0
-        ? +(Math.max(shadowBlur * 2.5, 4)).toFixed(1)
-        : +(shadowDepth * 2).toFixed(1);
-    const innerY = Math.max(1, +(shadowDepth * 0.45).toFixed(1));
-    const innerBlur = Math.max(2, +(blur * 0.45).toFixed(1));
-    return `0 ${shadowDepth}px ${blur}px rgba(0,0,0,0.72), 0 ${innerY}px ${innerBlur}px rgba(0,0,0,0.45)`;
+      shadowBlurPx && shadowBlurPx > 0
+        ? +(Math.max(shadowBlurPx * 2.2, 2.5)).toFixed(2)
+        : +(Math.max(shadowDepthPx * 1.8, 2)).toFixed(2);
+    const innerY = +(Math.max(0.6, shadowDepthPx * 0.45)).toFixed(2);
+    const innerBlur = +(Math.max(1.2, blur * 0.45)).toFixed(2);
+    return `0 ${shadowDepthPx}px ${blur}px rgba(0,0,0,0.75), 0 ${innerY}px ${innerBlur}px rgba(0,0,0,0.48)`;
   }
 
-  const r = outlineSize;
+  const r = outlinePx;
   const diag = +(r * 0.7071).toFixed(2);
   const shadows = [
     `${r}px 0 0 ${outlineColor}`,
@@ -88,21 +87,31 @@ function buildLibassTextShadow(
     `-${diag}px ${diag}px 0 ${outlineColor}`,
     `${diag}px -${diag}px 0 ${outlineColor}`,
     `-${diag}px -${diag}px 0 ${outlineColor}`,
-    `0 ${shadowDepth}px ${shadowDepth * 2}px rgba(0,0,0,0.6)`,
+    `0 ${shadowDepthPx}px ${+(shadowDepthPx * 1.8).toFixed(2)}px rgba(0,0,0,0.62)`,
   ];
 
   if (isGlow && glowColor && glowColor.toLowerCase() !== "none") {
-    shadows.push(`0 0 ${Math.max(shadowDepth * 2, 8)}px ${glowColor}`);
-    shadows.push(`0 0 ${Math.max(shadowDepth * 4, 16)}px ${glowColor}`);
+    shadows.push(`0 0 ${Math.max(shadowDepthPx * 2, 6)}px ${glowColor}`);
+    shadows.push(`0 0 ${Math.max(shadowDepthPx * 3.5, 12)}px ${glowColor}`);
   }
 
   return shadows.join(", ");
+}
+
+function formatAspectLabel(w: number, h: number): string {
+  const ratio = w / h;
+  if (Math.abs(ratio - 9 / 16) < 0.08) return "9:16";
+  if (Math.abs(ratio - 16 / 9) < 0.12) return "16:9";
+  if (Math.abs(ratio - 1) < 0.08) return "1:1";
+  if (Math.abs(ratio - 4 / 5) < 0.08) return "4:5";
+  return `${w}×${h}`;
 }
 
 export function CaptionPreview({
   style,
   position,
   onPositionChange,
+  videoFile = null,
   customFont,
   fontSize = 100,
   captionMode = "phrase",
@@ -119,9 +128,61 @@ export function CaptionPreview({
   customBackgroundColor,
 }: CaptionPreviewProps) {
   const screenRef = useRef<HTMLDivElement>(null);
+  const previewVideoRef = useRef<HTMLVideoElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const isDraggingRef = useRef(false);
-  const [activeBackdrop, setActiveBackdrop] = useState<BackdropScene>("dark");
+  const [backdropChoice, setBackdropChoice] = useState<{
+    forUrl: string | null;
+    scene: BackdropScene;
+  } | null>(null);
+  const [stageHeight, setStageHeight] = useState<number>(450);
+
+  // Static uploaded video object URL (revoked cleanly on change/unmount)
+  const videoUrl = useMemo(
+    () => (videoFile ? URL.createObjectURL(videoFile) : null),
+    [videoFile],
+  );
+
+  useEffect(() => {
+    if (!videoUrl) return;
+    return () => {
+      URL.revokeObjectURL(videoUrl);
+    };
+  }, [videoUrl]);
+
+  const [videoDims, setVideoDims] = useState<{
+    url: string;
+    width: number;
+    height: number;
+  } | null>(null);
+
+  const activeDims =
+    videoUrl && videoDims?.url === videoUrl
+      ? { width: videoDims.width, height: videoDims.height }
+      : null;
+
+  // Measure actual rendered preview frame height for 1:1 libass calibration
+  useEffect(() => {
+    const el = screenRef.current;
+    if (!el) return;
+    const update = () => {
+      const h = el.getBoundingClientRect().height;
+      if (h > 40) setStageHeight(h);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [activeDims?.width, activeDims?.height]);
+
+  const activeBackdrop: BackdropScene =
+    backdropChoice && backdropChoice.forUrl === videoUrl
+      ? backdropChoice.scene === "video" && !videoUrl
+        ? "dark"
+        : backdropChoice.scene
+      : videoUrl
+        ? "video"
+        : "dark";
 
   const activePrimaryColor = customPrimaryColor || style.primaryColor;
   const activeHighlightColor = customHighlightColor || style.highlightColor;
@@ -234,37 +295,49 @@ export function CaptionPreview({
     };
   }, [clientYToPosition, onPositionChange]);
 
-  const resolvedOutlineSize =
-    customOutlineSize !== null && customOutlineSize !== undefined
-      ? +(customOutlineSize * 0.45).toFixed(1)
-      : style.previewOutlineSize;
-
-  const outlineTextShadow = buildLibassTextShadow(
-    activeOutlineColor,
-    resolvedOutlineSize,
-    style.previewShadowDepth,
-    style.animationType === "glow" || style.id === "cyberpunk",
-    activeHighlightColor,
-    style.previewShadowBlur,
+  const metrics = computeCalibratedPreviewMetrics(
+    style,
+    stageHeight,
+    fontSize,
+    customOutlineSize,
   );
 
-  // Stage renders slightly wider (~256px) than old 180px phone, scale typography gently
-  const stageFontPx = +(style.previewFontSize * 1.25 * (fontSize / 100)).toFixed(1);
+  const outlineTextShadow = buildCalibratedTextShadow(
+    activeOutlineColor,
+    metrics.outlinePx,
+    metrics.shadowDepthPx,
+    style.animationType === "glow" || style.id === "cyberpunk",
+    activeHighlightColor,
+    metrics.shadowBlurPx,
+  );
+
+  const aspectW = activeDims?.width ?? 9;
+  const aspectH = activeDims?.height ?? 16;
+  const aspectLabel = activeDims ? formatAspectLabel(aspectW, aspectH) : "9:16";
+
+  const backdropButtons = [
+    ...(videoUrl ? [{ id: "video" as const, label: "Video Frame", icon: Film }] : []),
+    { id: "dark" as const, label: "Dark", icon: Moon },
+    { id: "light" as const, label: "Light", icon: Sun },
+    { id: "grid" as const, label: "Grid", icon: Grid3X3 },
+  ];
 
   return (
     <div className="surface-card space-y-2.5 p-3">
       {/* Stage header */}
       <div className="flex items-center justify-between">
-        <span className="text-eyebrow text-ink-subtle">9:16 Live Preview</span>
+        <span className="text-eyebrow text-ink-subtle">
+          {aspectLabel} Preview
+        </span>
         <div className="flex items-center gap-0.5 rounded-md border border-line bg-surface-2 p-0.5">
-          {BACKDROP_SCENES.map((scene) => {
+          {backdropButtons.map((scene) => {
             const Icon = scene.icon;
             const isSelected = activeBackdrop === scene.id;
             return (
               <button
                 key={scene.id}
                 type="button"
-                onClick={() => setActiveBackdrop(scene.id)}
+                onClick={() => setBackdropChoice({ forUrl: videoUrl, scene: scene.id })}
                 className={cn(
                   "grid h-6 w-6 cursor-pointer place-items-center rounded transition-colors",
                   isSelected
@@ -281,95 +354,170 @@ export function CaptionPreview({
         </div>
       </div>
 
-      {/* Clean frameless 9:16 matte stage */}
-      <div
-        ref={screenRef}
-        className="relative w-full overflow-hidden rounded-xl border border-line select-none"
-        style={{ aspectRatio: "9 / 16" }}
-      >
-        {activeBackdrop === "dark" && (
-          <div className="absolute inset-0 bg-gradient-to-b from-zinc-900 via-[#0e0e11] to-black" />
-        )}
-        {activeBackdrop === "light" && (
-          <div className="absolute inset-0 bg-gradient-to-b from-zinc-200 via-zinc-300 to-zinc-400" />
-        )}
-        {activeBackdrop === "grid" && (
-          <div
-            className="absolute inset-0 bg-zinc-900"
-            style={{
-              backgroundImage:
-                "linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%)",
-              backgroundSize: "18px 18px",
-              backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0",
-            }}
-          />
-        )}
-
-        {/* Center alignment guide while dragging */}
-        {isDragging && (
-          <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-brand/60" style={{ bottom: `${position}%` }} />
-        )}
-
-        {/* Draggable caption overlay */}
+      {/* Exact-aspect matte stage with optional static uploaded video frame */}
+      <div className="flex w-full justify-center">
         <div
-          className={cn(
-            "absolute right-0 left-0 flex flex-col items-center justify-center px-3 transition-[bottom] duration-75 touch-none select-none",
-            isDragging ? "cursor-grabbing" : "cursor-grab",
-          )}
-          style={{ bottom: `${position}%` }}
-          onMouseDown={handleDragStart}
-          onTouchStart={handleDragStart}
+          ref={screenRef}
+          className="relative w-full max-h-[460px] overflow-hidden rounded-xl border border-line bg-black select-none"
+          style={{ aspectRatio: `${aspectW} / ${aspectH}` }}
         >
-          {autoEmojis === "above" && (
-            <img
-              src={DEMO_EMOJIS[activeWordIndex % DEMO_EMOJIS.length]}
-              alt=""
-              className="pointer-events-none mb-1.5 select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
+          {/* Static frame from uploaded video (always mounted when file selected so metadata loads) */}
+          {videoUrl && (
+            <video
+              ref={previewVideoRef}
+              key={videoUrl}
+              src={videoUrl}
+              muted
+              playsInline
+              preload="auto"
+              onLoadedMetadata={(e) => {
+                const v = e.currentTarget;
+                if (v.videoWidth > 0 && v.videoHeight > 0) {
+                  setVideoDims({
+                    url: videoUrl,
+                    width: v.videoWidth,
+                    height: v.videoHeight,
+                  });
+                }
+                // Seek slightly past t=0 to avoid black fade-in frames, then stay static
+                const targetTime =
+                  Number.isFinite(v.duration) && v.duration > 0.2
+                    ? Math.min(1.0, v.duration * 0.15)
+                    : 0;
+                if (targetTime > 0) {
+                  v.currentTime = targetTime;
+                }
+                v.pause();
+              }}
+              onSeeked={(e) => {
+                e.currentTarget.pause();
+              }}
+              className={cn(
+                "pointer-events-none absolute inset-0 h-full w-full object-contain",
+                activeBackdrop === "video" ? "opacity-100" : "opacity-0",
+              )}
+            />
+          )}
+
+          {activeBackdrop === "dark" && (
+            <div className="absolute inset-0 bg-gradient-to-b from-zinc-900 via-[#0e0e11] to-black" />
+          )}
+          {activeBackdrop === "light" && (
+            <div className="absolute inset-0 bg-gradient-to-b from-zinc-200 via-zinc-300 to-zinc-400" />
+          )}
+          {activeBackdrop === "grid" && (
+            <div
+              className="absolute inset-0 bg-zinc-900"
               style={{
-                width: `${Math.max(24, Math.round(32 * (fontSize / 100)))}px`,
-                height: `${Math.max(24, Math.round(32 * (fontSize / 100)))}px`,
+                backgroundImage:
+                  "linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%)",
+                backgroundSize: "18px 18px",
+                backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0",
               }}
             />
           )}
 
-          <span
-            className="pointer-events-none flex max-w-[92%] flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center leading-tight"
-            style={{
-              fontFamily: `"${resolvedFontName}", "${style.fontNameFallback}", sans-serif`,
-              fontStyle: resolvedFontStyle,
-              fontSize: `${stageFontPx}px`,
-              letterSpacing: `${style.previewLetterSpacing}px`,
-            }}
+          {/* Baseline guide while dragging */}
+          {isDragging && (
+            <div
+              className="pointer-events-none absolute inset-x-0 border-t border-dashed border-brand/70"
+              style={{ bottom: `${position}%` }}
+            />
+          )}
+
+          {/* Calibrated draggable caption overlay */}
+          <div
+            className={cn(
+              "absolute right-0 left-0 flex flex-col items-center justify-center px-[4%] transition-[bottom] duration-75 touch-none select-none",
+              isDragging ? "cursor-grabbing" : "cursor-grab",
+            )}
+            style={{ bottom: `${position}%` }}
+            onMouseDown={handleDragStart}
+            onTouchStart={handleDragStart}
           >
-            {(captionMode === "word"
-              ? [{ word: words[activeWordIndex] ?? words[0] ?? "", i: activeWordIndex }]
-              : words.map((word, i) => ({ word, i }))
-            ).map(({ word, i }) => {
-              const isActive = i === activeWordIndex;
-              const displayWord = formatWordCasing(word);
+            {autoEmojis === "above" && (
+              <img
+                src={DEMO_EMOJIS[activeWordIndex % DEMO_EMOJIS.length]}
+                alt=""
+                className="pointer-events-none mb-1 select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
+                style={{
+                  width: `${metrics.emojiPx}px`,
+                  height: `${metrics.emojiPx}px`,
+                }}
+              />
+            )}
 
-              const wordWeight =
-                weightTransition === "light-to-bold"
-                  ? isActive ? 900 : 300
-                  : weightTransition === "bold-to-light"
-                    ? isActive ? 300 : 900
-                    : resolvedFontWeight;
+            <span
+              className="pointer-events-none flex max-w-full flex-wrap items-center justify-center gap-x-[0.28em] gap-y-[0.06em] text-center leading-[1.12]"
+              style={{
+                fontFamily: `"${resolvedFontName}", "${style.fontNameFallback}", sans-serif`,
+                fontStyle: resolvedFontStyle,
+                fontSize: `${metrics.fontPx}px`,
+                letterSpacing: `${metrics.letterSpacingPx}px`,
+              }}
+            >
+              {(captionMode === "word"
+                ? [{ word: words[activeWordIndex] ?? words[0] ?? "", i: activeWordIndex }]
+                : words.map((word, i) => ({ word, i }))
+              ).map(({ word, i }) => {
+                const isActive = i === activeWordIndex;
+                const displayWord = formatWordCasing(word);
 
-              const hasBox = isBoxStyle && activeBackgroundColor.toLowerCase() !== "none";
+                const wordWeight =
+                  weightTransition === "light-to-bold"
+                    ? isActive ? 900 : 300
+                    : weightTransition === "bold-to-light"
+                      ? isActive ? 300 : 900
+                      : resolvedFontWeight;
 
-              if (isActive) {
-                if (hasBox) {
+                const hasBox = isBoxStyle && activeBackgroundColor.toLowerCase() !== "none";
+
+                if (isActive) {
+                  if (hasBox) {
+                    return (
+                      <span
+                        key={`${word}-${i}`}
+                        className="inline-block scale-[1.05] transition-transform duration-150"
+                        style={{
+                          backgroundColor: activeBackgroundColor,
+                          color: activePrimaryColor,
+                          padding: "0.08em 0.25em",
+                          borderRadius: "0.16em",
+                          fontWeight: wordWeight,
+                          textShadow: "none",
+                        }}
+                      >
+                        {displayWord}
+                      </span>
+                    );
+                  }
+
+                  const activeTransform =
+                    style.animationType === "bounce"
+                      ? "translateY(-3px) scale(1.12)"
+                      : style.animationType === "scale" || style.animationType === "pop"
+                        ? "scale(1.1)"
+                        : undefined;
+
+                  const resolvedActiveHighlight = multiColor
+                    ? (["#EF4444", "#22C55E", "#FACC15"][activeWordIndex % 3] ?? activeHighlightColor)
+                    : activeHighlightColor;
+
+                  const activeGlowFilter =
+                    style.animationType === "glow" || style.id === "cyberpunk"
+                      ? `drop-shadow(0 0 6px ${resolvedActiveHighlight})`
+                      : undefined;
+
                   return (
                     <span
                       key={`${word}-${i}`}
-                      className="inline-block scale-105 transition-transform duration-150"
+                      className="inline-block transition-all duration-150"
                       style={{
-                        backgroundColor: activeBackgroundColor,
-                        color: activePrimaryColor,
-                        padding: "2px 6px",
-                        borderRadius: "4px",
+                        color: resolvedActiveHighlight,
                         fontWeight: wordWeight,
-                        textShadow: "none",
+                        transform: activeTransform,
+                        textShadow: outlineTextShadow,
+                        filter: activeGlowFilter,
                       }}
                     >
                       {displayWord}
@@ -377,71 +525,39 @@ export function CaptionPreview({
                   );
                 }
 
-                const activeTransform =
-                  style.animationType === "bounce"
-                    ? "translateY(-4px) scale(1.1)"
-                    : style.animationType === "scale" || style.animationType === "pop"
-                      ? "scale(1.12)"
-                      : "scale(1.04)";
-
-                const resolvedActiveHighlight = multiColor
-                  ? (["#EF4444", "#22C55E", "#FACC15"][activeWordIndex % 3] ?? activeHighlightColor)
-                  : activeHighlightColor;
-
-                const activeGlowFilter =
-                  style.animationType === "glow" || style.id === "cyberpunk"
-                    ? `drop-shadow(0 0 8px ${resolvedActiveHighlight})`
-                    : undefined;
-
                 return (
                   <span
                     key={`${word}-${i}`}
-                    className="inline-block transition-all duration-150"
+                    className="inline-block"
                     style={{
-                      color: resolvedActiveHighlight,
+                      color: activePrimaryColor,
                       fontWeight: wordWeight,
-                      transform: activeTransform,
                       textShadow: outlineTextShadow,
-                      filter: activeGlowFilter,
                     }}
                   >
                     {displayWord}
                   </span>
                 );
-              }
+              })}
+            </span>
 
-              return (
-                <span
-                  key={`${word}-${i}`}
-                  className="inline-block"
-                  style={{
-                    color: activePrimaryColor,
-                    fontWeight: wordWeight,
-                    textShadow: outlineTextShadow,
-                  }}
-                >
-                  {displayWord}
-                </span>
-              );
-            })}
+            {autoEmojis === "below" && (
+              <img
+                src={DEMO_EMOJIS[activeWordIndex % DEMO_EMOJIS.length]}
+                alt=""
+                className="pointer-events-none mt-1 select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
+                style={{
+                  width: `${metrics.emojiPx}px`,
+                  height: `${metrics.emojiPx}px`,
+                }}
+              />
+            )}
+          </div>
+
+          <span className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[10px] text-white/75 backdrop-blur-xs">
+            {isDragging ? `${position}%` : "Drag caption"}
           </span>
-
-          {autoEmojis === "below" && (
-            <img
-              src={DEMO_EMOJIS[activeWordIndex % DEMO_EMOJIS.length]}
-              alt=""
-              className="pointer-events-none mt-1.5 select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
-              style={{
-                width: `${Math.max(24, Math.round(32 * (fontSize / 100)))}px`,
-                height: `${Math.max(24, Math.round(32 * (fontSize / 100)))}px`,
-              }}
-            />
-          )}
         </div>
-
-        <span className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/55 px-1.5 py-0.5 font-mono text-[10px] text-white/65">
-          {isDragging ? `${position}%` : "Drag caption"}
-        </span>
       </div>
 
       {/* Compact position controls */}

@@ -414,9 +414,14 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
 
   if (job.status === "processing" || job.status === "uploading") {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas p-6">
-        <Loader2 className="h-6 w-6 animate-spin text-brand" />
-        <p className="text-sm text-ink-muted">Processing video…</p>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-5 bg-canvas p-6">
+        <div className="flex h-[52px] w-[104px] items-center justify-center">
+          <div className="watermelon-loader scale-125" role="status" aria-label="Processing video" />
+        </div>
+        <div className="text-center">
+          <p className="text-sm font-medium text-ink">Processing video…</p>
+          <p className="mt-1 text-xs text-ink-subtle">Transcribing &amp; burning your captions locally</p>
+        </div>
         <Link href="/" className="text-xs text-brand hover:underline">
           Back to Studio
         </Link>
@@ -919,14 +924,20 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
       </main>
 
       {(isRerendering || isRetranscribing) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="surface-card flex max-w-xs flex-col items-center gap-3 p-6 text-center shadow-xl">
-            <Loader2 className="h-7 w-7 animate-spin text-brand" />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="surface-card flex w-full max-w-xs flex-col items-center gap-4 px-6 py-7 text-center shadow-xl">
+            <div className="flex h-[48px] w-[96px] items-center justify-center">
+              <div
+                className="watermelon-loader scale-110"
+                role="status"
+                aria-label={isRetranscribing ? "Re-transcribing audio" : "Burning captions"}
+              />
+            </div>
             <div>
               <h3 className="text-sm font-semibold text-ink">
                 {isRetranscribing ? "Re-transcribing Audio" : "Burning Captions"}
               </h3>
-              <p className="mt-1 text-xs text-ink-subtle">
+              <p className="mt-1 text-xs leading-relaxed text-ink-subtle">
                 {isRetranscribing
                   ? "Running Whisper on GPU and re-burning subtitles…"
                   : "Encoding your updated captions into MP4…"}

@@ -363,12 +363,13 @@ export function HeroSection() {
           </div>
         </div>
 
-        {/* Right: Sticky 9:16 Stage + Primary Action */}
+        {/* Right: Sticky Live Preview + Primary Action */}
         <div className="space-y-3 lg:sticky lg:top-20">
           <CaptionPreview
             style={styleConfig}
             position={captionPosition}
             onPositionChange={setCaptionPosition}
+            videoFile={file}
             customFont={customFont}
             fontSize={fontSize}
             captionMode={captionMode}
