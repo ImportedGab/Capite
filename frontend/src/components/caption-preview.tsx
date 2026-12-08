@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Video, Moon, Sun, Grid3X3 } from "lucide-react";
+import { Moon, Sun, Grid3X3 } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { CAPTION_POSITION_MIN, CAPTION_POSITION_MAX } from "~/lib/caption-styles";
 import type {
@@ -35,24 +35,26 @@ interface CaptionPreviewProps {
 }
 
 const POSITION_PRESETS = [
-  { label: "Top", value: 45 },
-  { label: "Middle", value: 30 },
   { label: "Bottom", value: 10 },
+  { label: "Middle", value: 30 },
+  { label: "Top", value: 45 },
 ] as const;
 
-type BackdropScene = "cinematic" | "dark" | "light" | "grid";
+type BackdropScene = "dark" | "light" | "grid";
 
 const BACKDROP_SCENES = [
-  { id: "cinematic" as const, label: "Cinematic", icon: Video },
-  { id: "dark" as const, label: "Dark Glass", icon: Moon },
+  { id: "dark" as const, label: "Dark", icon: Moon },
   { id: "light" as const, label: "Light", icon: Sun },
   { id: "grid" as const, label: "Grid", icon: Grid3X3 },
 ];
 
-/**
- * Builds an 8-direction continuous circular text-shadow stroke that
- * matches libass font stroke rendering pixel-for-pixel.
- */
+const DEMO_EMOJIS = [
+  "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif",
+  "https://fonts.gstatic.com/s/e/notoemoji/latest/1f4b8/512.gif",
+  "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3c6/512.gif",
+  "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3af/512.gif",
+];
+
 function buildLibassTextShadow(
   outlineColor: string,
   outlineSize: number,
@@ -119,7 +121,7 @@ export function CaptionPreview({
   const screenRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const isDraggingRef = useRef(false);
-  const [activeBackdrop, setActiveBackdrop] = useState<BackdropScene>("cinematic");
+  const [activeBackdrop, setActiveBackdrop] = useState<BackdropScene>("dark");
 
   const activePrimaryColor = customPrimaryColor || style.primaryColor;
   const activeHighlightColor = customHighlightColor || style.highlightColor;
@@ -137,12 +139,14 @@ export function CaptionPreview({
         : "none";
 
   const resolvedFontName = customFont || style.fontName;
-
-  const resolvedFontStyle = (() => {
-    if (fontStyle === "italic") return "italic";
-    if (fontStyle === "normal") return "normal";
-    return style.italic ? "italic" : "normal";
-  })();
+  const resolvedFontStyle =
+    fontStyle === "italic"
+      ? "italic"
+      : fontStyle === "normal"
+        ? "normal"
+        : style.italic
+          ? "italic"
+          : "normal";
 
   const formatWordCasing = (w: string) => {
     const effectiveCasing =
@@ -154,8 +158,6 @@ export function CaptionPreview({
         return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
       case "original":
         return w;
-      case "uppercase":
-      case "default":
       default:
         return w.toUpperCase();
     }
@@ -178,8 +180,7 @@ export function CaptionPreview({
     }
   })();
 
-  // Word-by-word sequence animation ticker
-  const words = (style.previewText || "VIRAL VIDEO CAPTIONS").trim().split(/\s+/);
+  const words = (style.previewText || "This is a styled caption").trim().split(/\s+/);
   const [activeWordIndex, setActiveWordIndex] = useState(0);
 
   useEffect(() => {
@@ -190,15 +191,12 @@ export function CaptionPreview({
     return () => clearInterval(interval);
   }, [words.length]);
 
-  // Convert clientY to position percentage
   const clientYToPosition = useCallback(
     (clientY: number) => {
       if (!screenRef.current) return position;
-
       const rect = screenRef.current.getBoundingClientRect();
       const relativeY = rect.bottom - clientY;
       const percentage = (relativeY / rect.height) * 100;
-
       return Math.round(
         Math.max(CAPTION_POSITION_MIN, Math.min(CAPTION_POSITION_MAX, percentage)),
       );
@@ -214,12 +212,7 @@ export function CaptionPreview({
   useEffect(() => {
     const handleDragMove = (e: MouseEvent | TouchEvent) => {
       if (!isDraggingRef.current) return;
-
-      const clientY =
-        "touches" in e
-          ? (e.touches[0]?.clientY ?? 0)
-          : e.clientY;
-
+      const clientY = "touches" in e ? (e.touches[0]?.clientY ?? 0) : e.clientY;
       onPositionChange(clientYToPosition(clientY));
     };
 
@@ -233,7 +226,6 @@ export function CaptionPreview({
     window.addEventListener("mouseup", handleDragEnd);
     window.addEventListener("touchmove", handleDragMove);
     window.addEventListener("touchend", handleDragEnd);
-
     return () => {
       window.removeEventListener("mousemove", handleDragMove);
       window.removeEventListener("mouseup", handleDragEnd);
@@ -256,299 +248,222 @@ export function CaptionPreview({
     style.previewShadowBlur,
   );
 
+  // Stage renders slightly wider (~256px) than old 180px phone, scale typography gently
+  const stageFontPx = +(style.previewFontSize * 1.25 * (fontSize / 100)).toFixed(1);
+
   return (
-    <div className="flex w-[232px] shrink-0 flex-col items-center gap-3">
-      {/* Frosted Glass Phone chassis */}
-      <div
-        className={cn(
-          "relative mx-auto rounded-[2.5rem] p-2 transition-all duration-300",
-          "bg-oat-200/50 dark:bg-oat-900/60 backdrop-blur-2xl",
-          "border border-white/50 dark:border-white/10",
-          "shadow-[0_24px_56px_-18px_rgba(29,28,26,0.45),0_0_28px_rgba(62,137,104,0.14)]",
-          "ring-1 ring-white/20 dark:ring-white/10",
-        )}
-        style={{ width: 232 }}
-      >
-        {/* Hardware side button notches on glass chassis */}
-        <div className="absolute -left-[3px] top-20 h-8 w-[3px] rounded-l-xs bg-white/30 dark:bg-white/20" />
-        <div className="absolute -left-[3px] top-32 h-8 w-[3px] rounded-l-xs bg-white/30 dark:bg-white/20" />
-        <div className="absolute -right-[3px] top-24 h-12 w-[3px] rounded-r-xs bg-white/30 dark:bg-white/20" />
-
-        {/* Specular glass reflection sheen over chassis */}
-        <div className="pointer-events-none absolute inset-0 z-30 rounded-[2.5rem] bg-gradient-to-tr from-transparent via-white/5 to-white/20 opacity-70" />
-
-        {/* Dynamic Island */}
-        <div className="absolute top-3.5 left-1/2 z-30 flex h-5 w-24 -translate-x-1/2 items-center justify-between rounded-full bg-black/85 px-2.5 backdrop-blur-md ring-1 ring-white/15">
-          <div className="h-2 w-2 rounded-full bg-zinc-900 ring-1 ring-zinc-800" />
-          <div className="h-1.5 w-1.5 rounded-full bg-blue-500/60" />
-        </div>
-
-        {/* Inner screen */}
-        <div
-          className="relative overflow-hidden rounded-[2rem] shadow-inner"
-          style={{ aspectRatio: "9 / 19.5" }}
-        >
-          <div ref={screenRef} className="relative h-full w-full select-none">
-            {/* Backdrop scenes ensuring all light, dark, and vibrant colors are visible */}
-            {activeBackdrop === "cinematic" && (
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-zinc-950 to-black">
-                {/* Atmospheric scene lights */}
-                <div className="absolute -top-10 -left-10 h-44 w-44 rounded-full bg-moss-500/15 blur-3xl" />
-                <div className="absolute top-1/3 -right-10 h-48 w-48 rounded-full bg-rose-500/20 blur-3xl" />
-                <div className="absolute bottom-10 left-1/4 h-36 w-36 rounded-full bg-blue-500/15 blur-3xl" />
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_35%,rgba(0,0,0,0.65)_100%)]" />
-              </div>
-            )}
-
-            {activeBackdrop === "dark" && (
-              <div className="absolute inset-0 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black">
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.04),transparent)]" />
-              </div>
-            )}
-
-            {activeBackdrop === "light" && (
-              <div className="absolute inset-0 bg-gradient-to-b from-slate-100 via-zinc-200 to-slate-300">
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(0,0,0,0.08)_100%)]" />
-              </div>
-            )}
-
-            {activeBackdrop === "grid" && (
-              <div className="absolute inset-0 bg-zinc-900">
-                <div
-                  className="absolute inset-0 opacity-25"
-                  style={{
-                    backgroundImage: `
-                      linear-gradient(45deg, #52525b 25%, transparent 25%),
-                      linear-gradient(-45deg, #52525b 25%, transparent 25%),
-                      linear-gradient(45deg, transparent 75%, #52525b 75%),
-                      linear-gradient(-45deg, transparent 75%, #52525b 75%)
-                    `,
-                    backgroundSize: "20px 20px",
-                    backgroundPosition: "0 0, 0 10px, 10px -10px, -10px 0px",
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Draggable caption overlay */}
-            <div
-              className={cn(
-                "absolute right-0 left-0 flex flex-col items-center justify-center px-3 transition-[bottom] duration-100",
-                "touch-none select-none",
-                isDragging ? "cursor-grabbing" : "cursor-grab",
-              )}
-              style={{ bottom: `${position}%` }}
-              onMouseDown={handleDragStart}
-              onTouchStart={handleDragStart}
-            >
-              {autoEmojis === "above" && (
-                <img
-                  src={
-                    [
-                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif",
-                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f4b8/512.gif",
-                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3c6/512.gif",
-                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3af/512.gif",
-                    ][activeWordIndex % 4]
-                  }
-                  alt=""
-                  className="pointer-events-none mb-1.5 select-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] transition-transform duration-150"
-                  style={{
-                    width: `${Math.max(24, Math.round(30 * (fontSize / 100)))}px`,
-                    height: `${Math.max(24, Math.round(30 * (fontSize / 100)))}px`,
-                  }}
-                />
-              )}
-              <span
-                className="pointer-events-none text-center leading-tight flex flex-wrap justify-center items-center gap-x-1.5 gap-y-1 max-w-[90%]"
-                style={{
-                  fontFamily: `"${resolvedFontName}", "${style.fontNameFallback}", sans-serif`,
-                  fontStyle: resolvedFontStyle,
-                  fontSize: `${+(style.previewFontSize * (fontSize / 100)).toFixed(1)}px`,
-                  letterSpacing: `${style.previewLetterSpacing}px`,
-                }}
+    <div className="surface-card space-y-2.5 p-3">
+      {/* Stage header */}
+      <div className="flex items-center justify-between">
+        <span className="text-eyebrow text-ink-subtle">9:16 Live Preview</span>
+        <div className="flex items-center gap-0.5 rounded-md border border-line bg-surface-2 p-0.5">
+          {BACKDROP_SCENES.map((scene) => {
+            const Icon = scene.icon;
+            const isSelected = activeBackdrop === scene.id;
+            return (
+              <button
+                key={scene.id}
+                type="button"
+                onClick={() => setActiveBackdrop(scene.id)}
+                className={cn(
+                  "grid h-6 w-6 cursor-pointer place-items-center rounded transition-colors",
+                  isSelected
+                    ? "bg-surface-3 text-ink"
+                    : "text-ink-faint hover:text-ink-muted",
+                )}
+                title={`${scene.label} backdrop`}
+                aria-label={`${scene.label} backdrop`}
               >
-                {(captionMode === "word"
-                  ? [{ word: words[activeWordIndex] ?? words[0] ?? "", i: activeWordIndex }]
-                  : words.map((word, i) => ({ word, i }))
-                ).map(({ word, i }) => {
-                  const isActive = i === activeWordIndex;
-                  const displayWord = formatWordCasing(word);
+                <Icon className="h-3 w-3" />
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-                  // Weight transition
-                  const wordWeight = (() => {
-                    if (weightTransition === "light-to-bold") {
-                      return isActive ? 900 : 300;
-                    }
-                    if (weightTransition === "bold-to-light") {
-                      return isActive ? 300 : 900;
-                    }
-                    return resolvedFontWeight;
-                  })();
+      {/* Clean frameless 9:16 matte stage */}
+      <div
+        ref={screenRef}
+        className="relative w-full overflow-hidden rounded-xl border border-line select-none"
+        style={{ aspectRatio: "9 / 16" }}
+      >
+        {activeBackdrop === "dark" && (
+          <div className="absolute inset-0 bg-gradient-to-b from-zinc-900 via-[#0e0e11] to-black" />
+        )}
+        {activeBackdrop === "light" && (
+          <div className="absolute inset-0 bg-gradient-to-b from-zinc-200 via-zinc-300 to-zinc-400" />
+        )}
+        {activeBackdrop === "grid" && (
+          <div
+            className="absolute inset-0 bg-zinc-900"
+            style={{
+              backgroundImage:
+                "linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%)",
+              backgroundSize: "18px 18px",
+              backgroundPosition: "0 0, 0 9px, 9px -9px, -9px 0",
+            }}
+          />
+        )}
 
-                  // Box style (e.g. crimson-pop or custom background)
-                  const hasBox = isBoxStyle && activeBackgroundColor.toLowerCase() !== "none";
+        {/* Center alignment guide while dragging */}
+        {isDragging && (
+          <div className="pointer-events-none absolute inset-x-0 border-t border-dashed border-brand/60" style={{ bottom: `${position}%` }} />
+        )}
 
-                  if (isActive) {
-                    if (hasBox) {
-                      return (
-                        <span
-                          key={`${word}-${i}`}
-                          className="inline-block transition-all duration-150 transform scale-105"
-                          style={{
-                            backgroundColor: activeBackgroundColor,
-                            color: activePrimaryColor,
-                            padding: "2px 6px",
-                            borderRadius: "4px",
-                            boxShadow: "0 2px 10px rgba(0,0,0,0.4)",
-                            fontWeight: wordWeight,
-                            textShadow: "none",
-                          }}
-                        >
-                          {displayWord}
-                        </span>
-                      );
-                    }
+        {/* Draggable caption overlay */}
+        <div
+          className={cn(
+            "absolute right-0 left-0 flex flex-col items-center justify-center px-3 transition-[bottom] duration-75 touch-none select-none",
+            isDragging ? "cursor-grabbing" : "cursor-grab",
+          )}
+          style={{ bottom: `${position}%` }}
+          onMouseDown={handleDragStart}
+          onTouchStart={handleDragStart}
+        >
+          {autoEmojis === "above" && (
+            <img
+              src={DEMO_EMOJIS[activeWordIndex % DEMO_EMOJIS.length]}
+              alt=""
+              className="pointer-events-none mb-1.5 select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
+              style={{
+                width: `${Math.max(24, Math.round(32 * (fontSize / 100)))}px`,
+                height: `${Math.max(24, Math.round(32 * (fontSize / 100)))}px`,
+              }}
+            />
+          )}
 
-                    // Active word without box: animated according to animationType
-                    const activeTransform = (() => {
-                      switch (style.animationType) {
-                        case "bounce":
-                          return "translateY(-5px) scale(1.12)";
-                        case "scale":
-                        case "pop":
-                          return "scale(1.15)";
-                        case "box":
-                          return "scale(1.10)";
-                        default:
-                          return "scale(1.05)";
-                      }
-                    })();
+          <span
+            className="pointer-events-none flex max-w-[92%] flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center leading-tight"
+            style={{
+              fontFamily: `"${resolvedFontName}", "${style.fontNameFallback}", sans-serif`,
+              fontStyle: resolvedFontStyle,
+              fontSize: `${stageFontPx}px`,
+              letterSpacing: `${style.previewLetterSpacing}px`,
+            }}
+          >
+            {(captionMode === "word"
+              ? [{ word: words[activeWordIndex] ?? words[0] ?? "", i: activeWordIndex }]
+              : words.map((word, i) => ({ word, i }))
+            ).map(({ word, i }) => {
+              const isActive = i === activeWordIndex;
+              const displayWord = formatWordCasing(word);
 
-                    const resolvedActiveHighlight = multiColor
-                      ? (["#EF4444", "#22C55E", "#FACC15"][activeWordIndex % 3] ?? activeHighlightColor)
-                      : activeHighlightColor;
+              const wordWeight =
+                weightTransition === "light-to-bold"
+                  ? isActive ? 900 : 300
+                  : weightTransition === "bold-to-light"
+                    ? isActive ? 300 : 900
+                    : resolvedFontWeight;
 
-                    const activeGlowFilter =
-                      style.animationType === "glow" || style.id === "cyberpunk"
-                        ? `drop-shadow(0 0 8px ${resolvedActiveHighlight}) drop-shadow(0 0 16px ${resolvedActiveHighlight})`
-                        : undefined;
+              const hasBox = isBoxStyle && activeBackgroundColor.toLowerCase() !== "none";
 
-                    return (
-                      <span
-                        key={`${word}-${i}`}
-                        className="inline-block transition-all duration-150"
-                        style={{
-                          color: resolvedActiveHighlight,
-                          fontWeight: wordWeight,
-                          transform: activeTransform,
-                          textShadow: outlineTextShadow,
-                          filter: activeGlowFilter,
-                        }}
-                      >
-                        {displayWord}
-                      </span>
-                    );
-                  }
-
-                  // Inactive word
+              if (isActive) {
+                if (hasBox) {
                   return (
                     <span
                       key={`${word}-${i}`}
-                      className="inline-block transition-all duration-150"
+                      className="inline-block scale-105 transition-transform duration-150"
                       style={{
+                        backgroundColor: activeBackgroundColor,
                         color: activePrimaryColor,
+                        padding: "2px 6px",
+                        borderRadius: "4px",
                         fontWeight: wordWeight,
-                        textShadow: outlineTextShadow,
+                        textShadow: "none",
                       }}
                     >
                       {displayWord}
                     </span>
                   );
-                })}
-              </span>
-              {autoEmojis === "below" && (
-                <img
-                  src={
-                    [
-                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f525/512.gif",
-                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f4b8/512.gif",
-                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3c6/512.gif",
-                      "https://fonts.gstatic.com/s/e/notoemoji/latest/1f3af/512.gif",
-                    ][activeWordIndex % 4]
-                  }
-                  alt=""
-                  className="pointer-events-none mt-1.5 select-none drop-shadow-[0_2px_8px_rgba(0,0,0,0.65)] transition-transform duration-150"
+                }
+
+                const activeTransform =
+                  style.animationType === "bounce"
+                    ? "translateY(-4px) scale(1.1)"
+                    : style.animationType === "scale" || style.animationType === "pop"
+                      ? "scale(1.12)"
+                      : "scale(1.04)";
+
+                const resolvedActiveHighlight = multiColor
+                  ? (["#EF4444", "#22C55E", "#FACC15"][activeWordIndex % 3] ?? activeHighlightColor)
+                  : activeHighlightColor;
+
+                const activeGlowFilter =
+                  style.animationType === "glow" || style.id === "cyberpunk"
+                    ? `drop-shadow(0 0 8px ${resolvedActiveHighlight})`
+                    : undefined;
+
+                return (
+                  <span
+                    key={`${word}-${i}`}
+                    className="inline-block transition-all duration-150"
+                    style={{
+                      color: resolvedActiveHighlight,
+                      fontWeight: wordWeight,
+                      transform: activeTransform,
+                      textShadow: outlineTextShadow,
+                      filter: activeGlowFilter,
+                    }}
+                  >
+                    {displayWord}
+                  </span>
+                );
+              }
+
+              return (
+                <span
+                  key={`${word}-${i}`}
+                  className="inline-block"
                   style={{
-                    width: `${Math.max(24, Math.round(30 * (fontSize / 100)))}px`,
-                    height: `${Math.max(24, Math.round(30 * (fontSize / 100)))}px`,
+                    color: activePrimaryColor,
+                    fontWeight: wordWeight,
+                    textShadow: outlineTextShadow,
                   }}
-                />
-              )}
-            </div>
+                >
+                  {displayWord}
+                </span>
+              );
+            })}
+          </span>
 
-            {/* Drag reposition hint */}
-            {!isDragging && (
-              <div
-                className="absolute right-0 left-0 text-center text-[9px] text-white/50 drop-shadow-xs"
-                style={{ bottom: `calc(${position}% - 18px)` }}
-              >
-                Drag to reposition
-              </div>
-            )}
-
-            {/* Glass Home indicator bar */}
-            <div className="absolute bottom-1.5 left-1/2 h-1 w-24 -translate-x-1/2 rounded-full bg-white/40 backdrop-blur-xs" />
-          </div>
+          {autoEmojis === "below" && (
+            <img
+              src={DEMO_EMOJIS[activeWordIndex % DEMO_EMOJIS.length]}
+              alt=""
+              className="pointer-events-none mt-1.5 select-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
+              style={{
+                width: `${Math.max(24, Math.round(32 * (fontSize / 100)))}px`,
+                height: `${Math.max(24, Math.round(32 * (fontSize / 100)))}px`,
+              }}
+            />
+          )}
         </div>
+
+        <span className="pointer-events-none absolute right-2 bottom-2 rounded bg-black/55 px-1.5 py-0.5 font-mono text-[10px] text-white/65">
+          {isDragging ? `${position}%` : "Drag caption"}
+        </span>
       </div>
 
-      {/* Backdrop scene selector — icon-first so four options fit the
-          phone's own width without wrapping. */}
-      <div className="flex w-full items-center gap-0.5 rounded-full border border-line bg-surface-2 p-0.5">
-        {BACKDROP_SCENES.map((scene) => {
-          const Icon = scene.icon;
-          const isSelected = activeBackdrop === scene.id;
-          return (
-            <button
-              key={scene.id}
-              type="button"
-              onClick={() => setActiveBackdrop(scene.id)}
-              className={cn(
-                "flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-full py-1.5 text-[10px] font-medium transition-all duration-200",
-                isSelected
-                  ? "bg-surface text-ink shadow-xs"
-                  : "text-ink-faint hover:text-ink",
-              )}
-              title={`Preview against ${scene.label} backdrop`}
-              aria-label={`${scene.label} backdrop`}
-              aria-pressed={isSelected}
-            >
-              <Icon className="h-3 w-3 shrink-0" />
-              <span className="truncate">{scene.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Position presets */}
-      <div className="flex w-full items-center gap-1.5">
-        <span className="text-eyebrow shrink-0 text-ink-faint">Pos</span>
+      {/* Compact position controls */}
+      <div className="flex items-center gap-1.5">
         {POSITION_PRESETS.map((preset) => (
           <button
             key={preset.label}
             type="button"
             onClick={() => onPositionChange(preset.value)}
             className={cn(
-              "flex-1 cursor-pointer rounded-full border px-2 py-1 text-[11px] font-medium transition-all duration-200",
+              "flex-1 cursor-pointer rounded-lg border py-1 text-[11px] font-medium transition-colors",
               position === preset.value
                 ? "border-brand bg-brand-wash text-brand"
-                : "border-line bg-surface text-ink-subtle hover:border-line-strong hover:text-ink",
+                : "border-line bg-surface-2 text-ink-subtle hover:border-line-strong hover:text-ink",
             )}
           >
             {preset.label}
           </button>
         ))}
+        <span className="numeric w-9 text-right font-mono text-[11px] text-ink-subtle">
+          {position}%
+        </span>
       </div>
     </div>
   );

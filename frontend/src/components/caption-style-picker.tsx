@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import {
-  Sparkles,
-  Type,
-  Flame,
-  SlidersHorizontal,
-  RotateCcw,
   Layers,
-  ArrowRightLeft,
+  Type,
   Palette,
+  RotateCcw,
+  ArrowRightLeft,
+  ChevronDown,
+  ChevronUp,
   Ban,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
@@ -60,160 +59,20 @@ interface CaptionStylePickerProps {
 }
 
 const CATEGORIES: { id: CaptionCategory; label: string }[] = [
-  { id: "all", label: "All Styles" },
+  { id: "all", label: "All" },
   { id: "trending", label: "Trending" },
-  { id: "clean-tech", label: "Clean & Tech" },
-  { id: "editorial-film", label: "Editorial & Film" },
-  { id: "pop-expressive", label: "Pop & Expressive" },
-];
-
-const FONT_WEIGHT_OPTIONS: { id: FontWeightOption; label: string; weight: number | null }[] = [
-  { id: "default", label: "Theme Default", weight: null },
-  { id: "light", label: "Light (300)", weight: 300 },
-  { id: "regular", label: "Regular (400)", weight: 400 },
-  { id: "medium", label: "Medium (500)", weight: 500 },
-  { id: "bold", label: "Bold (700)", weight: 700 },
-  { id: "extra-bold", label: "Extra Bold (900)", weight: 900 },
-];
-
-const WEIGHT_TRANSITION_OPTIONS: {
-  id: WeightTransitionOption;
-  title: string;
-  description: string;
-  badge: string;
-}[] = [
-  {
-    id: "none",
-    title: "Uniform Weight",
-    description: "Consistent font weight across all words",
-    badge: "Standard",
-  },
-  {
-    id: "light-to-bold",
-    title: "Light → Bold Pop",
-    description: "Inactive words are light; active spoken word pops into bold",
-    badge: "Trending",
-  },
-  {
-    id: "bold-to-light",
-    title: "Bold → Light Pop",
-    description: "Inactive words are bold; active spoken word switches to light",
-    badge: "Inverted",
-  },
-];
-
-const FONT_STYLE_OPTIONS: { id: FontStyleOption; label: string; italic: boolean | null }[] = [
-  { id: "default", label: "Theme Default", italic: null },
-  { id: "normal", label: "Normal (Upright)", italic: false },
-  { id: "italic", label: "Italic (Slanted)", italic: true },
-];
-
-const TEXT_CASING_OPTIONS: { id: TextCasingOption; label: string; example: string }[] = [
-  { id: "default", label: "Theme Default", example: "Default" },
-  { id: "uppercase", label: "UPPERCASE", example: "VIRAL" },
-  { id: "title", label: "Title Case", example: "Viral" },
-  { id: "original", label: "As Spoken", example: "natural" },
-];
-
-const POPULAR_TEXT_COLORS = [
-  { label: "Pure White", hex: "#FFFFFF" },
-  { label: "Off White", hex: "#F8FAFC" },
-  { label: "Yellow", hex: "#FFFF00" },
-  { label: "Cyan", hex: "#00FFFF" },
-  { label: "Pastel Oat", hex: "#FFFBF5" },
-  { label: "Muted Slate", hex: "#94A3B8" },
-  { label: "Dark Slate", hex: "#0F172A" },
-];
-
-const POPULAR_HIGHLIGHT_COLORS = [
-  { label: "Crimson Red", hex: "#E11D48" },
-  { label: "Vibrant Scarlet", hex: "#EF4444" },
-  { label: "Flame Orange", hex: "#FF6600" },
-  { label: "Amber Gold", hex: "#F59E0B" },
-  { label: "Cyber Cyan", hex: "#00FFFF" },
-  { label: "Neon Pink", hex: "#FF007F" },
-  { label: "Electric Purple", hex: "#A855F7" },
-  { label: "Matrix Green", hex: "#22C55E" },
-  { label: "Clean White", hex: "#FFFFFF" },
-  { label: "Pitch Black", hex: "#000000" },
-];
-
-const POPULAR_OUTLINE_COLORS = [
-  { label: "Black", hex: "#000000" },
-  { label: "Dark Slate", hex: "#0F172A" },
-  { label: "Dark Crimson", hex: "#881337" },
-  { label: "Charcoal", hex: "#18181B" },
-  { label: "White", hex: "#FFFFFF" },
-];
-
-const POPULAR_BACKGROUND_COLORS = [
-  { label: "Crimson Red", hex: "#E11D48" },
-  { label: "Vibrant Scarlet", hex: "#EF4444" },
-  { label: "Amber Gold", hex: "#F59E0B" },
-  { label: "Emerald Green", hex: "#10B981" },
-  { label: "Neon Cyan", hex: "#06B6D4" },
-  { label: "Electric Blue", hex: "#3B82F6" },
-  { label: "Deep Purple", hex: "#8B5CF6" },
-  { label: "Solid Black", hex: "#000000" },
-  { label: "Charcoal Slate", hex: "#1E293B" },
-  { label: "Clean White", hex: "#FFFFFF" },
+  { id: "clean-tech", label: "Clean" },
+  { id: "editorial-film", label: "Editorial" },
+  { id: "pop-expressive", label: "Pop" },
 ];
 
 const QUICK_PALETTES = [
-  {
-    name: "Black Outline",
-    primary: "#FFFFFF",
-    highlight: "#FFFFFF",
-    outline: "#000000",
-  },
-  {
-    name: "Crimson Pop",
-    primary: "#FFFFFF",
-    highlight: "#E11D48",
-    outline: "#000000",
-  },
-  {
-    name: "Hormozi Cyan",
-    primary: "#FFFFFF",
-    highlight: "#00FFFF",
-    outline: "#000000",
-  },
-  {
-    name: "MrBeast Orange",
-    primary: "#FFFF00",
-    highlight: "#FF6600",
-    outline: "#000000",
-  },
-  {
-    name: "Cyber Neon",
-    primary: "#00F0FF",
-    highlight: "#FF007F",
-    outline: "#050515",
-  },
-  {
-    name: "Matrix Green",
-    primary: "#F8FAFC",
-    highlight: "#22C55E",
-    outline: "#020617",
-  },
-  {
-    name: "Amber Gold",
-    primary: "#FFFFFF",
-    highlight: "#F59E0B",
-    outline: "#18181B",
-  },
-  {
-    name: "Royal Violet",
-    primary: "#FFFFFF",
-    highlight: "#A855F7",
-    outline: "#000000",
-  },
-  {
-    name: "Monochrome",
-    primary: "#F8FAFC",
-    highlight: "#000000",
-    outline: "#FFFFFF",
-  },
+  { name: "Clean White", primary: "#FFFFFF", highlight: "#FFFFFF", outline: "#000000" },
+  { name: "Gold Pop", primary: "#FFFFFF", highlight: "#FACC15", outline: "#000000" },
+  { name: "Hormozi", primary: "#FFFFFF", highlight: "#00FFFF", outline: "#000000" },
+  { name: "Crimson", primary: "#FFFFFF", highlight: "#E11D48", outline: "#000000" },
+  { name: "Emerald", primary: "#FFFFFF", highlight: "#22C55E", outline: "#000000" },
+  { name: "Violet", primary: "#FFFFFF", highlight: "#A855F7", outline: "#000000" },
 ];
 
 export function CaptionStylePicker({
@@ -250,8 +109,9 @@ export function CaptionStylePicker({
 }: CaptionStylePickerProps) {
   const [activeTab, setActiveTab] = useState<"presets" | "typography" | "colors">("presets");
   const [activeCategory, setActiveCategory] = useState<CaptionCategory>("all");
-  const selectedConfig = CAPTION_STYLE_CONFIGS[selectedStyle];
+  const [showAdvancedType, setShowAdvancedType] = useState(false);
 
+  const selectedConfig = CAPTION_STYLE_CONFIGS[selectedStyle];
   const effectivePrimary = primaryColor || selectedConfig.primaryColor;
   const effectiveHighlight = highlightColor || selectedConfig.highlightColor;
   const effectiveOutline = outlineColor !== null ? outlineColor : selectedConfig.outlineColor;
@@ -263,11 +123,9 @@ export function CaptionStylePicker({
         ? selectedConfig.highlightColor
         : "none";
 
-  const filteredStyles = CAPTION_STYLES.filter((style) => {
-    if (activeCategory === "all") return true;
-    const config = CAPTION_STYLE_CONFIGS[style];
-    return config.category === activeCategory;
-  });
+  const filteredStyles = CAPTION_STYLES.filter(
+    (s) => activeCategory === "all" || CAPTION_STYLE_CONFIGS[s].category === activeCategory,
+  );
 
   const isTypographyCustomized =
     customFont !== null ||
@@ -287,7 +145,7 @@ export function CaptionStylePicker({
     backgroundColor !== null;
   const isCustomized = isTypographyCustomized || isColorCustomized;
 
-  const handleResetTypography = () => {
+  const handleReset = () => {
     onFontChange?.(null);
     onFontSizeChange?.(100);
     onCaptionModeChange?.("phrase");
@@ -297,9 +155,6 @@ export function CaptionStylePicker({
     onWeightTransitionChange?.("none");
     onFontStyleChange?.("default");
     onTextCasingChange?.("default");
-  };
-
-  const handleResetColors = () => {
     onPrimaryColorChange?.(null);
     onHighlightColorChange?.(null);
     onOutlineColorChange?.(null);
@@ -307,150 +162,90 @@ export function CaptionStylePicker({
     onBackgroundColorChange?.(null);
   };
 
-  const handleSwapColors = () => {
-    const p = effectivePrimary;
-    const h = effectiveHighlight;
-    onPrimaryColorChange?.(h);
-    onHighlightColorChange?.(p);
-  };
-
-  const handleResetAll = () => {
-    if (activeTab === "colors") {
-      handleResetColors();
-    } else if (activeTab === "typography") {
-      handleResetTypography();
-    } else {
-      handleResetTypography();
-      handleResetColors();
-    }
-  };
-
   return (
     <div className="space-y-4">
-      {/* Top Mode Selector Tabs */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-0.5 rounded-full border border-line bg-surface-2 p-0.5">
-          <button
-            type="button"
-            onClick={() => setActiveTab("presets")}
-            className={cn(
-              "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-all duration-200 cursor-pointer",
-              activeTab === "presets"
-                ? "bg-surface text-ink shadow-xs"
-                : "text-ink-subtle hover:text-ink",
-            )}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            Preset Themes
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("typography")}
-            className={cn(
-              "relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-all duration-200 cursor-pointer",
-              activeTab === "typography"
-                ? "bg-surface text-ink shadow-xs"
-                : "text-ink-subtle hover:text-ink",
-            )}
-          >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
-            Fonts & Weight
-            {isTypographyCustomized && (
-              <span className="h-1.5 w-1.5 rounded-full bg-lemon-400 ring-2 ring-surface" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("colors")}
-            className={cn(
-              "relative flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11.5px] font-medium transition-all duration-200 cursor-pointer",
-              activeTab === "colors"
-                ? "bg-surface text-ink shadow-xs"
-                : "text-ink-subtle hover:text-ink",
-            )}
-          >
-            <Palette className="h-3.5 w-3.5" />
-            Colors
-            {isColorCustomized && (
-              <span className="h-1.5 w-1.5 rounded-full bg-clay-400 ring-2 ring-surface" />
-            )}
-          </button>
+      {/* Segmented mode tabs */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5">
+          {(
+            [
+              { id: "presets" as const, label: "Presets", icon: Layers, dot: false },
+              { id: "typography" as const, label: "Typography", icon: Type, dot: isTypographyCustomized },
+              { id: "colors" as const, label: "Colors", icon: Palette, dot: isColorCustomized },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={cn(
+                  "flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                  activeTab === tab.id
+                    ? "bg-surface-3 text-ink"
+                    : "text-ink-subtle hover:text-ink",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {tab.label}
+                {tab.dot && <span className="h-1.5 w-1.5 rounded-full bg-brand" />}
+              </button>
+            );
+          })}
         </div>
 
         {isCustomized && (
           <button
             type="button"
-            onClick={handleResetAll}
-            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px] text-ink-subtle transition-colors hover:border-line-strong hover:text-ink"
-            title="Reset customizations"
+            onClick={handleReset}
+            className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-ink-subtle transition-colors hover:bg-surface-2 hover:text-ink"
           >
             <RotateCcw className="h-3 w-3" />
-            <span>Reset</span>
+            Reset
           </button>
         )}
       </div>
 
-      {/* VIEW 1: PRESET THEMES */}
+      {/* TAB 1: PRESETS */}
       {activeTab === "presets" && (
         <div className="space-y-3">
-          {/* Category filter tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
-            {CATEGORIES.map((cat) => {
-              const count =
-                cat.id === "all"
-                  ? CAPTION_STYLES.length
-                  : CAPTION_STYLES.filter(
-                      (s) => CAPTION_STYLE_CONFIGS[s].category === cat.id,
-                    ).length;
-
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setActiveCategory(cat.id)}
-                  className={cn(
-                    "cursor-pointer rounded-full border px-2.5 py-1 text-[11.5px] font-medium transition-all duration-200",
-                    activeCategory === cat.id
-                      ? "border-brand-edge bg-brand-wash text-brand"
-                      : "border-line bg-surface text-ink-subtle hover:border-line-strong hover:text-ink",
-                  )}
-                >
-                  {cat.label}{" "}
-                  <span className="numeric text-[10px] opacity-60">{count}</span>
-                </button>
-              );
-            })}
+            {CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveCategory(cat.id)}
+                className={cn(
+                  "cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  activeCategory === cat.id
+                    ? "bg-brand-wash text-brand"
+                    : "text-ink-subtle hover:bg-surface-2 hover:text-ink",
+                )}
+              >
+                {cat.label}
+              </button>
+            ))}
           </div>
 
-          {/* Style pills grid */}
-          <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1 py-0.5">
+          <div className="grid max-h-60 grid-cols-2 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-3">
             {filteredStyles.map((style) => {
               const config = CAPTION_STYLE_CONFIGS[style];
               const isSelected = selectedStyle === style;
-
               return (
                 <button
                   key={style}
                   type="button"
                   onClick={() => onStyleChange(style)}
                   className={cn(
-                    "flex items-center gap-2 rounded-xl px-3 py-2 text-xs",
-                    "border transition-all duration-200 cursor-pointer",
+                    "flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left transition-colors",
                     isSelected
-                      ? "border-brand bg-brand-wash text-ink shadow-[0_0_0_3px] shadow-brand/12 font-medium"
-                      : "border-line bg-surface text-ink-muted hover:border-line-strong hover:bg-surface-2 hover:text-ink",
+                      ? "border-brand bg-brand-wash text-ink"
+                      : "border-line bg-surface-2/60 text-ink-muted hover:border-line-strong hover:bg-surface-2 hover:text-ink",
                   )}
                 >
                   <span
-                    className="h-3.5 w-3.5 shrink-0 rounded-full shadow-xs ring-1 ring-ink/15"
-                    style={{
-                      background: `linear-gradient(135deg, ${config.primaryColor} 50%, ${config.highlightColor} 50%)`,
-                    }}
-                  />
-                  <span
-                    className="truncate"
+                    className="truncate text-xs"
                     style={{
                       fontFamily: `"${config.fontName}", sans-serif`,
                       fontStyle: config.italic ? "italic" : "normal",
@@ -458,144 +253,155 @@ export function CaptionStylePicker({
                   >
                     {config.name}
                   </span>
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full ring-1 ring-white/15"
+                    style={{
+                      background: `linear-gradient(135deg, ${config.primaryColor} 50%, ${config.highlightColor} 50%)`,
+                    }}
+                  />
                 </button>
               );
             })}
           </div>
+
+          <div className="flex items-center justify-between border-t border-line pt-2.5 text-[11px] text-ink-subtle">
+            <span className="truncate">{selectedConfig.description}</span>
+            <span className="shrink-0 pl-3 font-mono text-[10px] text-ink-faint">
+              {customFont || selectedConfig.fontName} · {selectedConfig.animationType}
+            </span>
+          </div>
         </div>
       )}
 
-      {/* VIEW 2: FONTS & TRANSITIONS CUSTOMIZATION */}
+      {/* TAB 2: TYPOGRAPHY */}
       {activeTab === "typography" && (
         <div className="space-y-4">
-          {/* Top Fonts Selection Bar */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground flex items-center gap-1.5">
-                <Type className="h-3.5 w-3.5 text-brand" />
-                Top Caption Fonts
-              </span>
-              <span className="text-[11px] text-muted-foreground">
-                Active: <span className="text-brand font-medium">{customFont || `${selectedConfig.fontName} (Preset)`}</span>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto pr-1 py-1">
-              <button
-                type="button"
-                onClick={() => onFontChange?.(null)}
-                className={cn(
-                  "rounded-lg px-2.5 py-1.5 text-xs transition-all duration-150 border cursor-pointer",
-                  customFont === null
-                    ? "border-brand bg-brand/15 text-brand font-semibold"
-                    : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                )}
+          {/* Font & Size row */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-[11px] font-medium text-ink-subtle">
+                Font Family
+              </label>
+              <select
+                value={customFont ?? ""}
+                onChange={(e) => onFontChange?.(e.target.value || null)}
+                className="w-full rounded-lg border border-line bg-surface-2 px-2.5 py-2 text-xs text-ink outline-none focus:border-brand"
               >
-                Default ({selectedConfig.fontName})
-              </button>
-
-              {TOP_CAPTION_FONTS.map((font) => {
-                const isSelected = customFont === font.family;
-                return (
-                  <button
-                    key={font.family}
-                    type="button"
-                    onClick={() => onFontChange?.(font.family)}
-                    className={cn(
-                      "rounded-lg px-2.5 py-1.5 text-xs transition-all duration-150 border cursor-pointer flex items-center gap-1.5",
-                      isSelected
-                        ? "border-brand bg-brand/15 text-brand font-semibold"
-                        : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                    )}
-                    style={{ fontFamily: `"${font.family}", sans-serif` }}
-                  >
-                    <span>{font.name}</span>
-                  </button>
-                );
-              })}
+                <option value="">Preset Default ({selectedConfig.fontName})</option>
+                {TOP_CAPTION_FONTS.map((f) => (
+                  <option key={f.family} value={f.family}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
             </div>
-          </div>
 
-          {/* Font Size Slider */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">Font Size</span>
-              <span className="font-mono text-[11px] font-semibold text-brand">
-                {fontSize}%
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <input
-                type="range"
-                min={50}
-                max={200}
-                step={5}
-                value={fontSize}
-                onChange={(e) => onFontSizeChange?.(Number(e.target.value))}
-                className="h-1.5 flex-1 cursor-pointer appearance-none rounded-lg bg-border accent-brand"
-                aria-label="Caption font size"
-              />
-              <div className="flex items-center gap-1">
-                {[75, 100, 125, 150].map((preset) => (
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                <span className="font-medium text-ink-subtle">Size</span>
+                <span className="numeric font-mono text-brand">{fontSize}%</span>
+              </div>
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="range"
+                  min={50}
+                  max={200}
+                  step={5}
+                  value={fontSize}
+                  onChange={(e) => onFontSizeChange?.(Number(e.target.value))}
+                  className="h-1.5 flex-1 cursor-pointer accent-brand"
+                />
+                {[100, 125, 150].map((val) => (
                   <button
-                    key={preset}
+                    key={val}
                     type="button"
-                    onClick={() => onFontSizeChange?.(preset)}
+                    onClick={() => onFontSizeChange?.(val)}
                     className={cn(
-                      "rounded-md px-1.5 py-0.5 text-[10px] font-medium border transition-all cursor-pointer",
-                      fontSize === preset
-                        ? "border-brand bg-brand/15 text-brand font-semibold"
-                        : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                      "cursor-pointer rounded border px-1.5 py-0.5 text-[10px]",
+                      fontSize === val
+                        ? "border-brand bg-brand-wash text-brand"
+                        : "border-line text-ink-subtle hover:text-ink",
                     )}
                   >
-                    {preset}%
+                    {val}%
                   </button>
                 ))}
               </div>
             </div>
           </div>
 
-          {/* Caption Display Mode */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">Caption Display</span>
+          {/* Display Mode & Casing */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <span className="mb-1.5 block text-[11px] font-medium text-ink-subtle">
+                Display Mode
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {(
+                  [
+                    { id: "phrase" as const, label: "Phrase" },
+                    { id: "word" as const, label: "One Word" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onCaptionModeChange?.(opt.id)}
+                    className={cn(
+                      "cursor-pointer rounded-lg border py-1.5 text-xs font-medium transition-colors",
+                      captionMode === opt.id
+                        ? "border-brand bg-brand-wash text-brand"
+                        : "border-line bg-surface-2 text-ink-muted hover:text-ink",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-1.5">
-              {(
-                [
-                  { id: "phrase" as const, label: "Multi-word Phrase", hint: "Full line with active highlight" },
-                  { id: "word" as const, label: "One Word at a Time", hint: "Shows only the word spoken" },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onCaptionModeChange?.(opt.id)}
-                  className={cn(
-                    "flex flex-col items-start rounded-lg px-2.5 py-1.5 text-left border transition-all cursor-pointer",
-                    captionMode === opt.id
-                      ? "border-brand bg-brand/15 text-brand font-semibold"
-                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                  )}
-                >
-                  <span className="text-[11px] font-semibold">{opt.label}</span>
-                  <span className="text-[10px] opacity-75 font-normal">{opt.hint}</span>
-                </button>
-              ))}
+
+            <div>
+              <span className="mb-1.5 block text-[11px] font-medium text-ink-subtle">
+                Casing
+              </span>
+              <div className="grid grid-cols-4 gap-1">
+                {(
+                  [
+                    { id: "default" as const, label: "Auto" },
+                    { id: "uppercase" as const, label: "CAPS" },
+                    { id: "title" as const, label: "Title" },
+                    { id: "original" as const, label: "Natural" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onTextCasingChange?.(opt.id)}
+                    className={cn(
+                      "cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors",
+                      textCasing === opt.id
+                        ? "border-brand bg-brand-wash text-brand"
+                        : "border-line bg-surface-2 text-ink-muted hover:text-ink",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Emoji Narration & Multi-Color Highlights */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">Emoji Narration & Highlights</span>
-            </div>
+          {/* Emojis & Multi-Color */}
+          <div>
+            <span className="mb-1.5 block text-[11px] font-medium text-ink-subtle">
+              Emojis &amp; Word Colors
+            </span>
             <div className="grid grid-cols-4 gap-1.5">
               {(
                 [
                   { id: "off" as const, label: "Emojis Off" },
-                  { id: "above" as const, label: "Emoji Above" },
-                  { id: "below" as const, label: "Emoji Below" },
+                  { id: "above" as const, label: "Above" },
+                  { id: "below" as const, label: "Below" },
                 ] as const
               ).map((opt) => (
                 <button
@@ -603,10 +409,10 @@ export function CaptionStylePicker({
                   type="button"
                   onClick={() => onAutoEmojisChange?.(opt.id)}
                   className={cn(
-                    "rounded-lg px-2 py-1.5 text-[11px] font-medium border transition-all text-center cursor-pointer",
+                    "cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors",
                     autoEmojis === opt.id
-                      ? "border-brand bg-brand/15 text-brand font-semibold"
-                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                      ? "border-brand bg-brand-wash text-brand"
+                      : "border-line bg-surface-2 text-ink-muted hover:text-ink",
                   )}
                 >
                   {opt.label}
@@ -616,561 +422,196 @@ export function CaptionStylePicker({
                 type="button"
                 onClick={() => onMultiColorChange?.(!multiColor)}
                 className={cn(
-                  "rounded-lg px-2 py-1.5 text-[11px] font-medium border transition-all text-center cursor-pointer",
+                  "cursor-pointer rounded-lg border py-1.5 text-[11px] font-medium transition-colors",
                   multiColor
-                    ? "border-brand bg-brand/15 text-brand font-semibold"
-                    : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
+                    ? "border-brand bg-brand-wash text-brand"
+                    : "border-line bg-surface-2 text-ink-muted hover:text-ink",
                 )}
-                title="Cycle Red / Green / Yellow on active words"
               >
                 Multi-Color {multiColor ? "ON" : "OFF"}
               </button>
             </div>
           </div>
 
-          {/* Font Weight Options */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">Base Font Weight</span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-              {FONT_WEIGHT_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onFontWeightChange?.(opt.id)}
-                  className={cn(
-                    "rounded-lg py-1.5 px-2 text-[11px] font-medium border transition-all text-center cursor-pointer",
-                    fontWeight === opt.id
-                      ? "border-brand bg-brand/15 text-brand font-semibold"
-                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                  )}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Collapsible Advanced Typography */}
+          <div className="border-t border-line pt-2.5">
+            <button
+              type="button"
+              onClick={() => setShowAdvancedType((v) => !v)}
+              className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-ink-subtle hover:text-ink"
+            >
+              {showAdvancedType ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+              Weight &amp; Posture
+            </button>
 
-          {/* Weight Transition Selector */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground flex items-center gap-1.5">
-                <ArrowRightLeft className="h-3.5 w-3.5 text-brand" />
-                Dynamic Weight Transitions
-              </span>
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {WEIGHT_TRANSITION_OPTIONS.map((opt) => {
-                const isSelected = weightTransition === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onWeightTransitionChange?.(opt.id)}
-                    className={cn(
-                      "flex flex-col items-start p-2.5 rounded-xl border text-left transition-all cursor-pointer",
-                      isSelected
-                        ? "border-brand bg-brand/10 ring-1 ring-brand"
-                        : "border-border hover:border-brand/50 hover:bg-muted/40",
-                    )}
+            {showAdvancedType && (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-[10.5px] text-ink-faint">Weight</label>
+                  <select
+                    value={fontWeight}
+                    onChange={(e) => onFontWeightChange?.(e.target.value as FontWeightOption)}
+                    className="w-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
                   >
-                    <div className="flex items-center justify-between w-full mb-1">
-                      <span className="text-xs font-semibold text-foreground">
-                        {opt.title}
-                      </span>
-                      <span
-                        className={cn(
-                          "text-[9px] px-1.5 py-0.5 rounded font-medium",
-                          isSelected
-                            ? "bg-brand text-white"
-                            : "bg-muted text-muted-foreground",
-                        )}
-                      >
-                        {opt.badge}
-                      </span>
-                    </div>
-                    <p className="text-[10px] text-muted-foreground leading-tight">
-                      {opt.description}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                    <option value="default">Default</option>
+                    <option value="light">Light (300)</option>
+                    <option value="regular">Regular (400)</option>
+                    <option value="medium">Medium (500)</option>
+                    <option value="bold">Bold (700)</option>
+                    <option value="extra-bold">Extra Bold (900)</option>
+                  </select>
+                </div>
 
-          {/* Font Style (Normal vs Italic) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">Font Style (Posture)</span>
-              <span className="text-[11px] text-muted-foreground">
-                Current: <span className="text-brand font-medium">{fontStyle === "default" ? (selectedConfig.italic ? "Italic (Preset Default)" : "Normal (Preset Default)") : fontStyle === "italic" ? "Italic (Slanted)" : "Normal (Upright)"}</span>
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {FONT_STYLE_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onFontStyleChange?.(opt.id)}
-                  className={cn(
-                    "rounded-lg py-1.5 px-2 text-[11px] font-medium border transition-all text-center cursor-pointer",
-                    fontStyle === opt.id
-                      ? "border-brand bg-brand/15 text-brand font-semibold"
-                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                  )}
-                  style={{
-                    fontStyle: opt.id === "italic" ? "italic" : opt.id === "normal" ? "normal" : (selectedConfig.italic ? "italic" : "normal"),
-                  }}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          </div>
+                <div>
+                  <label className="mb-1 block text-[10.5px] text-ink-faint">Posture</label>
+                  <select
+                    value={fontStyle}
+                    onChange={(e) => onFontStyleChange?.(e.target.value as FontStyleOption)}
+                    className="w-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                  >
+                    <option value="default">Default</option>
+                    <option value="normal">Normal</option>
+                    <option value="italic">Italic</option>
+                  </select>
+                </div>
 
-          {/* Text Casing */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground">Text Casing</span>
-              <span className="text-[11px] text-muted-foreground">
-                Active: <span className="text-brand font-medium">{textCasing === "default" ? "Theme Default" : textCasing === "uppercase" ? "UPPERCASE" : textCasing === "title" ? "Title Case" : "As Spoken"}</span>
-              </span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-              {TEXT_CASING_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => onTextCasingChange?.(opt.id)}
-                  className={cn(
-                    "rounded-lg py-1.5 px-2 text-[11px] font-medium border transition-all text-center cursor-pointer flex flex-col items-center gap-0.5",
-                    textCasing === opt.id
-                      ? "border-brand bg-brand/15 text-brand font-semibold"
-                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                  )}
-                >
-                  <span>{opt.label}</span>
-                  <span className="text-[9px] opacity-70">({opt.example})</span>
-                </button>
-              ))}
-            </div>
+                <div>
+                  <label className="mb-1 block text-[10.5px] text-ink-faint">Weight Pop</label>
+                  <select
+                    value={weightTransition}
+                    onChange={(e) => onWeightTransitionChange?.(e.target.value as WeightTransitionOption)}
+                    className="w-full rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                  >
+                    <option value="none">Uniform</option>
+                    <option value="light-to-bold">Light → Bold</option>
+                    <option value="bold-to-light">Bold → Light</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* VIEW 3: COLOR CUSTOMIZATION */}
+      {/* TAB 3: COLORS */}
       {activeTab === "colors" && (
         <div className="space-y-4">
-          {/* Quick Palettes */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-brand" />
-                Curated Color Palettes
-              </span>
+          {/* Quick palettes */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="font-medium text-ink-subtle">Quick Palettes</span>
               <button
                 type="button"
-                onClick={handleSwapColors}
-                className="flex items-center gap-1 text-[11px] text-brand hover:underline cursor-pointer"
-                title="Swap primary and highlight colors"
+                onClick={() => {
+                  onPrimaryColorChange?.(effectiveHighlight);
+                  onHighlightColorChange?.(effectivePrimary);
+                }}
+                className="flex cursor-pointer items-center gap-1 text-brand hover:underline"
               >
                 <ArrowRightLeft className="h-3 w-3" />
-                <span>Swap Colors</span>
+                Swap
               </button>
             </div>
-
-            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 max-h-36 overflow-y-auto pr-1 py-1">
-              {QUICK_PALETTES.map((palette) => {
-                const isActive =
-                  effectivePrimary.toLowerCase() === palette.primary.toLowerCase() &&
-                  effectiveHighlight.toLowerCase() === palette.highlight.toLowerCase();
-
-                return (
-                  <button
-                    key={palette.name}
-                    type="button"
-                    onClick={() => {
-                      onPrimaryColorChange?.(palette.primary);
-                      onHighlightColorChange?.(palette.highlight);
-                      onOutlineColorChange?.(palette.outline);
-                    }}
-                    className={cn(
-                      "flex items-center gap-2 rounded-lg p-1.5 text-xs transition-all border cursor-pointer text-left",
-                      isActive
-                        ? "border-brand bg-brand/15 font-semibold text-foreground shadow-xs"
-                        : "border-border hover:border-brand/40 hover:bg-muted/40 text-muted-foreground",
-                    )}
-                  >
-                    <span
-                      className="h-4 w-4 shrink-0 rounded-full shadow-xs ring-1 ring-ink/20"
-                      style={{
-                        background: `linear-gradient(135deg, ${palette.primary} 50%, ${palette.highlight} 50%)`,
-                      }}
-                    />
-                    <span className="truncate text-[11px]">{palette.name}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Color 1: Primary Text Color */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground flex items-center gap-1.5">
-                <span
-                  className="h-2.5 w-2.5 rounded-full ring-1 ring-border"
-                  style={{ backgroundColor: effectivePrimary }}
-                />
-                Primary Text Color
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[10px] text-muted-foreground uppercase">
-                  {effectivePrimary}
-                </span>
-                <label
-                  className="relative inline-flex items-center justify-center h-5 w-5 rounded cursor-pointer border border-border overflow-hidden hover:scale-110 transition-transform shadow-xs"
-                  style={{ backgroundColor: effectivePrimary }}
-                  title="Pick custom hex color"
-                >
-                  <input
-                    type="color"
-                    value={effectivePrimary.startsWith("#") ? effectivePrimary : "#FFFFFF"}
-                    onChange={(e) => onPrimaryColorChange?.(e.target.value)}
-                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                  />
-                </label>
-              </div>
-            </div>
-
             <div className="flex flex-wrap gap-1.5">
-              {POPULAR_TEXT_COLORS.map((c) => {
-                const isSelected = effectivePrimary.toLowerCase() === c.hex.toLowerCase();
-                return (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    onClick={() => onPrimaryColorChange?.(c.hex)}
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] border transition-all cursor-pointer",
-                      isSelected
-                        ? "border-brand bg-brand/15 font-semibold text-foreground ring-1 ring-brand"
-                        : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                    )}
-                  >
-                    <span
-                      className="h-3 w-3 rounded-full ring-1 ring-black/20"
-                      style={{ backgroundColor: c.hex }}
-                    />
-                    <span>{c.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Color 2: Highlight / Active Word Box Color */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground flex items-center gap-1.5">
-                <span
-                  className="h-2.5 w-2.5 rounded-full ring-1 ring-border"
-                  style={{ backgroundColor: effectiveHighlight }}
-                />
-                Active Word / Box Highlight Color
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[10px] text-muted-foreground uppercase">
-                  {effectiveHighlight}
-                </span>
-                <label
-                  className="relative inline-flex items-center justify-center h-5 w-5 rounded cursor-pointer border border-border overflow-hidden hover:scale-110 transition-transform shadow-xs"
-                  style={{ backgroundColor: effectiveHighlight }}
-                  title="Pick custom hex color"
-                >
-                  <input
-                    type="color"
-                    value={effectiveHighlight.startsWith("#") ? effectiveHighlight : "#E11D48"}
-                    onChange={(e) => onHighlightColorChange?.(e.target.value)}
-                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
-              {POPULAR_HIGHLIGHT_COLORS.map((c) => {
-                const isSelected = effectiveHighlight.toLowerCase() === c.hex.toLowerCase();
-                return (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    onClick={() => onHighlightColorChange?.(c.hex)}
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] border transition-all cursor-pointer",
-                      isSelected
-                        ? "border-brand bg-brand/15 font-semibold text-foreground ring-1 ring-brand"
-                        : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                    )}
-                  >
-                    <span
-                      className="h-3 w-3 rounded-full ring-1 ring-black/20"
-                      style={{ backgroundColor: c.hex }}
-                    />
-                    <span>{c.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Color 3: Outline / Border Color */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground flex items-center gap-1.5">
-                <span
-                  className={cn(
-                    "h-2.5 w-2.5 rounded-full ring-1 ring-border",
-                    effectiveOutline.toLowerCase() === "none" && "bg-transparent border border-dashed border-muted-foreground"
-                  )}
-                  style={{
-                    backgroundColor:
-                      effectiveOutline.toLowerCase() === "none" ? "transparent" : effectiveOutline,
-                  }}
-                />
-                Outline / Border Color
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[10px] text-muted-foreground uppercase">
-                  {effectiveOutline}
-                </span>
-                <label
-                  className={cn(
-                    "relative inline-flex items-center justify-center h-5 w-5 rounded cursor-pointer border border-border overflow-hidden hover:scale-110 transition-transform shadow-xs",
-                    effectiveOutline.toLowerCase() === "none" && "opacity-40"
-                  )}
-                  style={{
-                    backgroundColor:
-                      effectiveOutline.toLowerCase() === "none" ? "#000000" : effectiveOutline,
-                  }}
-                  title="Pick custom hex color"
-                >
-                  <input
-                    type="color"
-                    value={effectiveOutline.startsWith("#") ? effectiveOutline : "#000000"}
-                    onChange={(e) => onOutlineColorChange?.(e.target.value)}
-                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Outline Thickness Presets */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-1">
-              <span className="text-[11px] text-muted-foreground mr-1">Thickness:</span>
-              {(
-                [
-                  { label: "Default", value: null },
-                  { label: "None", value: 0 },
-                  { label: "Thin", value: 2 },
-                  { label: "Medium", value: 5 },
-                  { label: "Thick", value: 8 },
-                  { label: "Heavy", value: 11 },
-                ] as const
-              ).map((opt) => (
+              {QUICK_PALETTES.map((p) => (
                 <button
-                  key={opt.label}
+                  key={p.name}
                   type="button"
                   onClick={() => {
-                    onOutlineSizeChange?.(opt.value);
-                    if (opt.value && opt.value > 0 && effectiveOutline.toLowerCase() === "none") {
-                      onOutlineColorChange?.("#000000");
-                    }
+                    onPrimaryColorChange?.(p.primary);
+                    onHighlightColorChange?.(p.highlight);
+                    onOutlineColorChange?.(p.outline);
                   }}
-                  className={cn(
-                    "rounded-md px-2 py-0.5 text-[10px] font-medium border transition-all cursor-pointer",
-                    outlineSize === opt.value
-                      ? "border-brand bg-brand/15 text-brand font-semibold"
-                      : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                  )}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-surface-2 px-2.5 py-1 text-[11px] text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
                 >
-                  {opt.label}
+                  <span
+                    className="h-3 w-3 rounded-full ring-1 ring-white/15"
+                    style={{ background: `linear-gradient(135deg, ${p.primary} 50%, ${p.highlight} 50%)` }}
+                  />
+                  {p.name}
                 </button>
               ))}
             </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => onOutlineColorChange?.(effectiveOutline.toLowerCase() === "none" ? null : "none")}
-                className={cn(
-                  "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] border transition-all cursor-pointer",
-                  effectiveOutline.toLowerCase() === "none"
-                    ? "border-rose-500 bg-rose-500/15 font-semibold text-foreground ring-1 ring-rose-500"
-                    : "border-border text-muted-foreground hover:border-rose-500/40 hover:text-foreground",
-                )}
-              >
-                <Ban className="h-3 w-3 text-rose-500" />
-                <span>None (No Border)</span>
-              </button>
-              {POPULAR_OUTLINE_COLORS.map((c) => {
-                const isSelected = effectiveOutline.toLowerCase() === c.hex.toLowerCase();
-                return (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    onClick={() => onOutlineColorChange?.(c.hex)}
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] border transition-all cursor-pointer",
-                      isSelected
-                        ? "border-brand bg-brand/15 font-semibold text-foreground ring-1 ring-brand"
-                        : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                    )}
-                  >
-                    <span
-                      className="h-3 w-3 rounded-full ring-1 ring-black/20"
-                      style={{ backgroundColor: c.hex }}
-                    />
-                    <span>{c.label}</span>
-                  </button>
-                );
-              })}
-            </div>
           </div>
 
-          {/* Color 4: Background / Active Word Highlight Box */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-semibold text-foreground flex items-center gap-1.5">
-                <span
-                  className={cn(
-                    "h-2.5 w-2.5 rounded-full ring-1 ring-border",
-                    effectiveBackground.toLowerCase() === "none" && "bg-transparent border border-dashed border-muted-foreground"
-                  )}
-                  style={{
-                    backgroundColor:
-                      effectiveBackground.toLowerCase() === "none" ? "transparent" : effectiveBackground,
-                  }}
-                />
-                Active Word Highlight Box / Background
-              </span>
-              <div className="flex items-center gap-1.5">
-                <span className="font-mono text-[10px] text-muted-foreground uppercase">
-                  {effectiveBackground}
-                </span>
-                <label
-                  className={cn(
-                    "relative inline-flex items-center justify-center h-5 w-5 rounded cursor-pointer border border-border overflow-hidden hover:scale-110 transition-transform shadow-xs",
-                    effectiveBackground.toLowerCase() === "none" && "opacity-40"
-                  )}
-                  style={{
-                    backgroundColor:
-                      effectiveBackground.toLowerCase() === "none" ? "#E11D48" : effectiveBackground,
-                  }}
-                  title="Pick custom background hex color"
-                >
-                  <input
-                    type="color"
-                    value={effectiveBackground.startsWith("#") ? effectiveBackground : "#E11D48"}
-                    onChange={(e) => onBackgroundColorChange?.(e.target.value)}
-                    className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
-                  />
-                </label>
-              </div>
-            </div>
+          {/* 4 Color pickers */}
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: "Text", val: effectivePrimary, fallback: "#FFFFFF", onChange: onPrimaryColorChange, allowNone: false },
+              { label: "Active Word", val: effectiveHighlight, fallback: "#FACC15", onChange: onHighlightColorChange, allowNone: false },
+              { label: "Outline", val: effectiveOutline, fallback: "#000000", onChange: onOutlineColorChange, allowNone: true },
+              { label: "Box Pill", val: effectiveBackground, fallback: "#E11D48", onChange: onBackgroundColorChange, allowNone: true },
+            ].map((item) => {
+              const isNone = item.val.toLowerCase() === "none";
+              return (
+                <div key={item.label} className="rounded-lg border border-line bg-surface-2 p-2.5">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-ink-subtle">{item.label}</span>
+                    {item.allowNone && (
+                      <button
+                        type="button"
+                        onClick={() => item.onChange?.(isNone ? null : "none")}
+                        className={cn(
+                          "cursor-pointer text-[10px]",
+                          isNone ? "text-brick-400" : "text-ink-faint hover:text-ink",
+                        )}
+                        title="Disable"
+                      >
+                        {isNone ? "Off" : <Ban className="h-3 w-3" />}
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={item.val.startsWith("#") ? item.val : item.fallback}
+                      onChange={(e) => item.onChange?.(e.target.value)}
+                      className="h-6 w-6 cursor-pointer rounded border border-line bg-transparent p-0"
+                    />
+                    <span className="font-mono text-[11px] uppercase text-ink-muted">
+                      {isNone ? "None" : item.val}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
-            <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
+          {/* Outline thickness */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[11px] font-medium text-ink-subtle">Outline:</span>
+            {(
+              [
+                { label: "Default", value: null },
+                { label: "None", value: 0 },
+                { label: "Thin", value: 2 },
+                { label: "Medium", value: 5 },
+                { label: "Thick", value: 8 },
+                { label: "Heavy", value: 11 },
+              ] as const
+            ).map((opt) => (
               <button
+                key={opt.label}
                 type="button"
-                onClick={() => onBackgroundColorChange?.(effectiveBackground.toLowerCase() === "none" ? null : "none")}
+                onClick={() => {
+                  onOutlineSizeChange?.(opt.value);
+                  if (opt.value && opt.value > 0 && effectiveOutline.toLowerCase() === "none") {
+                    onOutlineColorChange?.("#000000");
+                  }
+                }}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] border transition-all cursor-pointer",
-                  effectiveBackground.toLowerCase() === "none"
-                    ? "border-rose-500 bg-rose-500/15 font-semibold text-foreground ring-1 ring-rose-500"
-                    : "border-border text-muted-foreground hover:border-rose-500/40 hover:text-foreground",
+                  "cursor-pointer rounded-md border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                  outlineSize === opt.value
+                    ? "border-brand bg-brand-wash text-brand"
+                    : "border-line bg-surface-2 text-ink-subtle hover:text-ink",
                 )}
               >
-                <Ban className="h-3 w-3 text-rose-500" />
-                <span>None (No Box)</span>
+                {opt.label}
               </button>
-              {POPULAR_BACKGROUND_COLORS.map((c) => {
-                const isSelected = effectiveBackground.toLowerCase() === c.hex.toLowerCase();
-                return (
-                  <button
-                    key={c.hex}
-                    type="button"
-                    onClick={() => onBackgroundColorChange?.(c.hex)}
-                    className={cn(
-                      "flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] border transition-all cursor-pointer",
-                      isSelected
-                        ? "border-brand bg-brand/15 font-semibold text-foreground ring-1 ring-brand"
-                        : "border-border text-muted-foreground hover:border-brand/40 hover:text-foreground",
-                    )}
-                  >
-                    <span
-                      className="h-3 w-3 rounded-full ring-1 ring-black/20"
-                      style={{ backgroundColor: c.hex }}
-                    />
-                    <span>{c.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            ))}
           </div>
         </div>
       )}
-
-      {/* Selected Style Detail Card */}
-      <div className="rounded-xl border border-border bg-muted/40 p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span
-              className="h-3.5 w-3.5 rounded-full ring-1 ring-black/20 shadow-xs"
-              style={{
-                background: `linear-gradient(135deg, ${effectivePrimary} 50%, ${effectiveHighlight} 50%)`,
-              }}
-            />
-            <span className="font-semibold text-foreground text-sm">
-              {selectedConfig.name}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 flex-wrap justify-end">
-            <span className="inline-flex items-center gap-1 rounded-md bg-background px-2 py-0.5 text-[10px] font-medium text-muted-foreground border border-border">
-              <Type className="h-3 w-3" />
-              {customFont ? `${customFont}*` : selectedConfig.fontName}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 text-[10px] font-medium text-brand border border-brand/20 capitalize">
-              <Sparkles className="h-3 w-3" />
-              {selectedConfig.animationType}
-            </span>
-            {isColorCustomized && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#E11D48]/10 px-2 py-0.5 text-[10px] font-semibold text-[#E11D48] border border-[#E11D48]/20">
-                <Palette className="h-3 w-3" />
-                Custom Color
-              </span>
-            )}
-            {weightTransition !== "none" && (
-              <span className="inline-flex items-center gap-1 rounded-md bg-highlight/15 px-2 py-0.5 text-[10px] font-semibold text-highlight border border-highlight/30">
-                {weightTransition === "light-to-bold" ? "Light→Bold" : "Bold→Light"}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <p className="text-xs text-muted-foreground">
-          {selectedConfig.description}
-        </p>
-
-        <div className="flex items-center gap-1.5 pt-1 text-[11px] text-muted-foreground border-t border-border/50">
-          <Flame className="h-3 w-3 text-highlight" />
-          <span>
-            <strong className="font-medium text-foreground">Best for:</strong>{" "}
-            {selectedConfig.bestFor}
-          </span>
-        </div>
-      </div>
     </div>
   );
 }

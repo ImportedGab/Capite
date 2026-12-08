@@ -1,4 +1,4 @@
-export const repositoryUrl = "https://github.com/muneebkhan08/Capite";
+export const repositoryUrl = "https://github.com/ImportedGab/Capite";
 
 function getPublicSiteUrl(): URL | undefined {
   const value = process.env.NEXT_PUBLIC_SITE_URL;

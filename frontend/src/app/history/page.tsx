@@ -6,72 +6,58 @@ import { CaptionJobCard } from "~/components/caption-job-card";
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "Caption history",
+  title: "History",
 };
 
 export default async function HistoryPage() {
   const jobs = await getCaptionJobs();
 
   return (
-    <section className="min-h-screen bg-canvas px-6 pt-28 pb-24">
-      <div className="mx-auto max-w-6xl">
-        {/* Page heading */}
-        <div className="mb-10 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="text-eyebrow mb-3 text-brand">Library</p>
-            <h1 className="text-display text-[2.25rem] text-ink sm:text-[2.5rem]">
-              Caption history
-            </h1>
-            <p className="mt-2.5 text-[15px] text-ink-muted">
-              {jobs.length === 0
-                ? "Every video you caption will collect here."
-                : `${jobs.length} ${jobs.length === 1 ? "video" : "videos"} captioned on this machine.`}
-            </p>
-          </div>
-
-          {jobs.length > 0 && (
-            <Link
-              href="/"
-              className="btn-brand inline-flex shrink-0 items-center gap-2 px-4 py-2.5 text-sm"
-            >
-              <Plus className="h-4 w-4" />
-              New caption
-            </Link>
-          )}
+    <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="mb-6 flex items-center justify-between gap-4 border-b border-line pb-5">
+        <div>
+          <h1 className="text-xl font-semibold text-ink">History</h1>
+          <p className="mt-1 text-xs text-ink-subtle">
+            {jobs.length === 0
+              ? "Captioned videos appear here."
+              : `${jobs.length} ${jobs.length === 1 ? "project" : "projects"} on this machine`}
+          </p>
         </div>
 
-        <div className="rule-fade mb-10" />
-
-        {jobs.length === 0 ? (
-          /* Empty state */
-          <div className="surface-well flex flex-col items-center justify-center gap-5 border-dashed py-24 text-center">
-            <div className="grid h-14 w-14 place-items-center rounded-2xl bg-surface shadow-xs">
-              <Film className="h-6 w-6 text-ink-faint" strokeWidth={1.5} />
-            </div>
-            <div>
-              <p className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
-                No captions yet
-              </p>
-              <p className="mt-1.5 text-sm text-ink-faint">
-                Upload a video to get started — it takes about a minute.
-              </p>
-            </div>
-            <Link
-              href="/"
-              className="btn-accent mt-1 inline-flex items-center gap-2 px-5 py-2.5 text-sm"
-            >
-              Upload a video
-            </Link>
-          </div>
-        ) : (
-          /* Job grid */
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {jobs.map((job) => (
-              <CaptionJobCard key={job.id} job={job} />
-            ))}
-          </div>
-        )}
+        <Link
+          href="/"
+          className="btn-accent inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New Video
+        </Link>
       </div>
+
+      {jobs.length === 0 ? (
+        <div className="surface-well flex flex-col items-center justify-center gap-3 border-dashed py-20 text-center">
+          <div className="grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface">
+            <Film className="h-5 w-5 text-ink-faint" />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-ink">No projects yet</p>
+            <p className="mt-1 text-xs text-ink-faint">
+              Drop a video in the Studio to generate captions.
+            </p>
+          </div>
+          <Link
+            href="/"
+            className="btn-accent mt-1 inline-flex items-center gap-1.5 px-4 py-2 text-xs"
+          >
+            Open Studio
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {jobs.map((job) => (
+            <CaptionJobCard key={job.id} job={job} />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

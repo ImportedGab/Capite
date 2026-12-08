@@ -14,7 +14,6 @@ import {
   Check,
   RefreshCw,
   Video,
-  Info,
   ChevronDown,
   Languages,
 } from "lucide-react";
@@ -59,6 +58,7 @@ import type {
   TranscriptData,
 } from "~/types/caption";
 import { TRANSCRIPTION_LANGUAGES, WHISPER_MODEL_TIERS } from "~/types/caption";
+import { CapinnedMark } from "./header";
 import { TranscriptEditor } from "./studio/transcript-editor";
 import { StyleMotionEditor } from "./studio/style-motion-editor";
 import { VideoOverlayPlayer } from "./studio/video-overlay-player";
@@ -78,37 +78,33 @@ interface CaptionResultViewerProps {
 export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
   const router = useRouter();
   const [isDeleting, setIsDeleting] = useState(false);
-
-  // Studio tabs
   const [activeTab, setActiveTab] = useState<"transcript" | "style">("transcript");
 
-  // Transcript state
   const [transcript, setTranscript] = useState<TranscriptData | null>(null);
   const [isLoadingTranscript, setIsLoadingTranscript] = useState(true);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Style customization state
   const [selectedStyle, setSelectedStyle] = useState<CaptionStyle>(job.captionStyle);
   const [animationType, setAnimationType] = useState<AnimationType>(
-    CAPTION_STYLE_CONFIGS[job.captionStyle]?.animationType || "pop"
+    CAPTION_STYLE_CONFIGS[job.captionStyle]?.animationType || "pop",
   );
   const [customFont, setCustomFont] = useState<string | null>(job.customFont || null);
   const [fontSize, setFontSize] = useState<number>(job.fontSize || 100);
   const [captionMode, setCaptionMode] = useState<CaptionModeOption>(
-    job.captionMode || "phrase"
+    job.captionMode || "phrase",
   );
   const [autoEmojis, setAutoEmojis] = useState<AutoEmojiOption>(
-    job.autoEmojis || "off"
+    job.autoEmojis || "off",
   );
   const [multiColor, setMultiColor] = useState<boolean>(Boolean(job.multiColor));
   const [fontWeight, setFontWeight] = useState<FontWeightOption>(
-    (job.fontWeight as FontWeightOption) || "default"
+    (job.fontWeight as FontWeightOption) || "default",
   );
   const [fontStyle, setFontStyle] = useState<FontStyleOption>(
-    (job.fontStyle as FontStyleOption) || "default"
+    (job.fontStyle as FontStyleOption) || "default",
   );
   const [textCasing, setTextCasing] = useState<TextCasingOption>(
-    (job.textCasing as TextCasingOption) || "default"
+    (job.textCasing as TextCasingOption) || "default",
   );
   const [primaryColor, setPrimaryColor] = useState<string | null>(job.primaryColor || null);
   const [highlightColor, setHighlightColor] = useState<string | null>(job.highlightColor || null);
@@ -117,7 +113,6 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
   const [backgroundColor, setBackgroundColor] = useState<string | null>(job.backgroundColor || null);
   const [captionPosition, setCaptionPosition] = useState<number>(job.captionPosition || 10);
 
-  // Video playback state
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(job.durationSeconds || 0);
@@ -126,72 +121,53 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
   const [autoScroll, setAutoScroll] = useState(true);
   const [videoVersion, setVideoVersion] = useState<number>(0);
 
-  // Re-render state
   const [isRerendering, setIsRerendering] = useState(false);
   const [rerenderSuccess, setRerenderSuccess] = useState(false);
   const [rerenderError, setRerenderError] = useState<string | null>(null);
 
-  // Re-transcribe state
   const [showRetranscribe, setShowRetranscribe] = useState(false);
   const [isRetranscribing, setIsRetranscribing] = useState(false);
   const [retranscribeLang, setRetranscribeLang] =
     useState<TranscriptionLanguageOption>(
-      (job.transcriptionLanguage as TranscriptionLanguageOption) || "taglish"
+      (job.transcriptionLanguage as TranscriptionLanguageOption) || "taglish",
     );
   const [retranscribeModel, setRetranscribeModel] = useState<WhisperModelTier>(
     job.whisperModel === "large-v3"
       ? "accurate"
       : job.whisperModel === "base"
-      ? "fast"
-      : "turbo"
+        ? "fast"
+        : "turbo",
   );
   const [retranscribeHotwords, setRetranscribeHotwords] = useState<string>(
-    job.hotwords || ""
+    job.hotwords || "",
   );
   const [detectedLanguage, setDetectedLanguage] = useState<string>(
-    job.language || "en"
+    job.language || "en",
   );
-
-  // Details sidebar drawer toggle on mobile / collapsed
-  const [showMetadata, setShowMetadata] = useState(false);
-
-  // Live preview mode state (false by default so rendered video displays cleanly without HTML overlay)
   const [isLivePreview, setIsLivePreview] = useState(false);
 
   const backendBaseUrl = clientEnv.NEXT_PUBLIC_BACKEND_URL;
   const currentStyleConfig = CAPTION_STYLE_CONFIGS[selectedStyle] || CAPTION_STYLE_CONFIGS.hormozi;
-
-  // File download name
   const downloadFileName = `captioned-${job.originalFileName || "video.mp4"}`;
 
-  // Video streaming URL for HTML5 player with cache busting.
-  // When Live Preview is enabled, stream the uncaptioned original video so live HTML captions
-  // don't duplicate on top of burned-in video subtitles. Otherwise, stream the final captioned video.
   const videoUrl = job.backendJobId
     ? `${backendBaseUrl}/api/video/${job.backendJobId}?type=${isLivePreview ? "original" : "captioned"}&v=${videoVersion}`
     : "";
-
-  // Direct download URL for downloading the MP4 file
   const downloadUrl = job.backendJobId
     ? `${backendBaseUrl}/api/download/${job.backendJobId}`
     : null;
 
-  // Fetch initial transcript
   useEffect(() => {
     let isMounted = true;
     async function loadTranscript() {
       setIsLoadingTranscript(true);
       const data = await getCaptionJobTranscript(job.id);
       if (isMounted) {
-        if (data && data.segments) {
-          setTranscript(data);
-        } else {
-          // Fallback initial empty structure
-          setTranscript({
-            language: job.language || "en",
-            segments: [],
-          });
-        }
+        setTranscript(
+          data && data.segments
+            ? data
+            : { language: job.language || "en", segments: [] },
+        );
         setIsLoadingTranscript(false);
       }
     }
@@ -201,14 +177,12 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     };
   }, [job.id, job.language]);
 
-  // Compute active segment index
   const activeSegmentIndex = transcript?.segments
     ? transcript.segments.findIndex(
-        (seg) => currentTime >= seg.start && currentTime <= seg.end
+        (seg) => currentTime >= seg.start && currentTime <= seg.end,
       )
     : -1;
 
-  // Video play/pause toggle
   const handleTogglePlay = useCallback(() => {
     if (!videoRef.current) return;
     if (videoRef.current.paused) {
@@ -220,7 +194,6 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     }
   }, []);
 
-  // Keyboard shortcut: Spacebar to play/pause when not in an input
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -239,15 +212,11 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleTogglePlay]);
 
-  // Seek video
   const handleSeek = (time: number) => {
     setCurrentTime(time);
-    if (videoRef.current) {
-      videoRef.current.currentTime = time;
-    }
+    if (videoRef.current) videoRef.current.currentTime = time;
   };
 
-  // Style change
   const handleSelectStyle = (newStyle: CaptionStyle) => {
     setSelectedStyle(newStyle);
     const newConfig = CAPTION_STYLE_CONFIGS[newStyle];
@@ -262,7 +231,6 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     setHasUnsavedChanges(true);
   };
 
-  // Reset to defaults
   const handleResetDefaults = () => {
     const origConfig = CAPTION_STYLE_CONFIGS[selectedStyle];
     if (origConfig) {
@@ -281,10 +249,10 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
       setOutlineSize(null);
       setBackgroundColor(null);
       setCaptionPosition(job.captionPosition || 10);
+      setHasUnsavedChanges(true);
     }
   };
 
-  // Re-render and burn subtitles into MP4
   const handleRerender = async (): Promise<boolean> => {
     if (!transcript) return false;
     setIsRerendering(true);
@@ -317,10 +285,8 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
         return false;
       }
 
-      // Poll until backend completes re-render
       return await new Promise<boolean>((resolve) => {
         let attempts = 0;
-        const maxAttempts = 120; // 2 minutes max
         const interval = setInterval(async () => {
           attempts++;
           const status = await getCaptionJobStatus(job.id, true);
@@ -331,17 +297,17 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
             setRerenderSuccess(true);
             setIsLivePreview(false);
             setVideoVersion(Date.now());
-            setTimeout(() => setRerenderSuccess(false), 5000);
+            setTimeout(() => setRerenderSuccess(false), 4000);
             resolve(true);
           } else if (status && status.status === "failed") {
             clearInterval(interval);
             setIsRerendering(false);
             setRerenderError(status.errorMessage || "Re-render failed");
             resolve(false);
-          } else if (attempts >= maxAttempts) {
+          } else if (attempts >= 120) {
             clearInterval(interval);
             setIsRerendering(false);
-            setRerenderError("Re-render timed out. Please try again.");
+            setRerenderError("Re-render timed out.");
             resolve(false);
           }
         }, 1000);
@@ -353,7 +319,6 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     }
   };
 
-  // Re-transcribe video audio with new language / Whisper model / boost words
   const handleRetranscribe = async (): Promise<boolean> => {
     setIsRetranscribing(true);
     setRerenderError(null);
@@ -374,7 +339,6 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
 
       return await new Promise<boolean>((resolve) => {
         let attempts = 0;
-        const maxAttempts = 240; // Up to 4 minutes (first model download / Large v3)
         const interval = setInterval(async () => {
           attempts++;
           const status = await getCaptionJobStatus(job.id, true);
@@ -384,40 +348,35 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
             if (freshTranscript && freshTranscript.segments) {
               setTranscript(freshTranscript);
             }
-            if (status.language) {
-              setDetectedLanguage(status.language);
-            }
+            if (status.language) setDetectedLanguage(status.language);
             setIsRetranscribing(false);
             setShowRetranscribe(false);
             setHasUnsavedChanges(false);
             setRerenderSuccess(true);
             setIsLivePreview(false);
             setVideoVersion(Date.now());
-            setTimeout(() => setRerenderSuccess(false), 5000);
+            setTimeout(() => setRerenderSuccess(false), 4000);
             resolve(true);
           } else if (status && status.status === "failed") {
             clearInterval(interval);
             setIsRetranscribing(false);
             setRerenderError(status.errorMessage || "Re-transcription failed");
             resolve(false);
-          } else if (attempts >= maxAttempts) {
+          } else if (attempts >= 240) {
             clearInterval(interval);
             setIsRetranscribing(false);
-            setRerenderError("Re-transcription timed out. Please try again.");
+            setRerenderError("Re-transcription timed out.");
             resolve(false);
           }
         }, 1000);
       });
     } catch (err) {
       setIsRetranscribing(false);
-      setRerenderError(
-        err instanceof Error ? err.message : "Re-transcription failed"
-      );
+      setRerenderError(err instanceof Error ? err.message : "Re-transcription failed");
       return false;
     }
   };
 
-  // Download Video: automatically burns edits if unsaved changes exist
   const handleDownloadVideo = async (e?: React.MouseEvent) => {
     if (e) e.preventDefault();
     if (!job.backendJobId) return;
@@ -427,34 +386,22 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
       if (!success) return;
     }
 
-    // Direct browser download with cache buster
-    const targetUrl = `${backendBaseUrl}/api/download/${job.backendJobId}?v=${Date.now()}`;
     const a = document.createElement("a");
-    a.href = targetUrl;
+    a.href = `${backendBaseUrl}/api/download/${job.backendJobId}?v=${Date.now()}`;
     a.download = downloadFileName;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
   };
 
-  // Export Subtitles (SRT, VTT, TXT) immediately from current script state
   const handleExportSubtitle = (format: "srt" | "vtt" | "txt") => {
     if (!transcript) return;
     const baseName = job.originalFileName?.replace(/\.[^/.]+$/, "") || "subtitles";
-
-    if (format === "srt") {
-      const srt = transcriptToSrt(transcript);
-      downloadBlob(srt, `${baseName}.srt`, "text/plain");
-    } else if (format === "vtt") {
-      const vtt = transcriptToVtt(transcript);
-      downloadBlob(vtt, `${baseName}.vtt`, "text/vtt");
-    } else if (format === "txt") {
-      const txt = transcriptToTxt(transcript);
-      downloadBlob(txt, `${baseName}.txt`, "text/plain");
-    }
+    if (format === "srt") downloadBlob(transcriptToSrt(transcript), `${baseName}.srt`, "text/plain");
+    else if (format === "vtt") downloadBlob(transcriptToVtt(transcript), `${baseName}.vtt`, "text/vtt");
+    else downloadBlob(transcriptToTxt(transcript), `${baseName}.txt`, "text/plain");
   };
 
-  // Delete Job
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
@@ -465,43 +412,29 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
     }
   };
 
-  // Loading state
   if (job.status === "processing" || job.status === "uploading") {
     return (
-      <div
-        className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-6 dark:bg-gray-950"
-      >
-        <Loader2 className="h-8 w-8 animate-spin text-brand" />
-        <p className="text-base font-medium text-ink-muted">
-          Generating subtitles & timestamps...
-        </p>
-        <Link
-          href="/"
-          className="text-sm text-brand underline-offset-4 hover:underline"
-        >
-          Go back home
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-canvas p-6">
+        <Loader2 className="h-6 w-6 animate-spin text-brand" />
+        <p className="text-sm text-ink-muted">Processing video…</p>
+        <Link href="/" className="text-xs text-brand hover:underline">
+          Back to Studio
         </Link>
       </div>
     );
   }
 
-  // Failed state
   if (job.status === "failed") {
     return (
-      <div
-        className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-6 dark:bg-gray-950"
-      >
-        <div className="rounded-xl border border-brick-200 dark:border-brick-400/30 bg-brick-50 dark:bg-brick-400/10 px-6 py-8 text-center">
-          <p className="mb-2 text-base font-semibold text-brick-400">Processing failed</p>
-          <p className="text-sm text-brick-300">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas p-6">
+        <div className="surface-card max-w-md p-6 text-center">
+          <p className="text-sm font-semibold text-brick-400">Processing failed</p>
+          <p className="mt-1.5 text-xs text-ink-subtle">
             {job.errorMessage ?? "An unknown error occurred."}
           </p>
         </div>
-        <Link
-          href="/history"
-          className="text-sm text-brand underline-offset-4 hover:underline"
-        >
-          Back to history
+        <Link href="/history" className="text-xs text-brand hover:underline">
+          Back to History
         </Link>
       </div>
     );
@@ -509,187 +442,137 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
 
   return (
     <div className="min-h-screen bg-canvas">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/90 backdrop-blur-md dark:border-gray-800 dark:bg-gray-950/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6">
-          {/* Left: Back & Title */}
-          <div className="flex items-center gap-3 truncate">
+      {/* Slim Studio Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-line bg-canvas/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
             <Link
               href="/history"
-              className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900  dark:hover:text-white"
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-ink-subtle transition-colors hover:border-line-strong hover:text-ink"
+              title="Back to History"
+              aria-label="Back to History"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              History
+              <ArrowLeft className="h-4 w-4" />
             </Link>
-
-            <div className="h-4 w-px bg-surface-3" />
-
-            <div className="min-w-0 truncate">
-              <p className="text-eyebrow mb-0.5 text-ink-faint">Editing</p>
-              <h1
-                className="truncate text-[13px] font-semibold tracking-[-0.015em] text-ink"
-                title={job.originalFileName}
-              >
-                {job.originalFileName}
-              </h1>
+            <Link href="/" className="hidden sm:inline-flex" aria-label="Capinned Studio">
+              <CapinnedMark className="h-7 w-7" />
+            </Link>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-sm font-semibold text-ink" title={job.originalFileName}>
+                  {job.originalFileName}
+                </h1>
+                {hasUnsavedChanges && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-lemon-400/15 px-2 py-0.5 text-[10px] font-medium text-lemon-300">
+                    <span className="h-1.5 w-1.5 rounded-full bg-lemon-400" />
+                    Unsaved
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Right: Re-render, Export & Actions */}
           <div className="flex items-center gap-2">
-            {/* Re-render Button */}
             <button
+              type="button"
               onClick={() => void handleRerender()}
-              disabled={isRerendering}
-              className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+              disabled={isRerendering || isRetranscribing}
+              className={`flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-40 ${
                 hasUnsavedChanges
-                  ? "bg-brand text-white hover:bg-brand-hover shadow-sm animate-pulse"
-                  : "bg-gray-200 text-gray-700 hover:bg-gray-300 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                  ? "bg-brand text-brand-ink hover:bg-brand-hover"
+                  : "border border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
               }`}
-              title="Burn edited words and updated styles into the final video"
             >
               {isRerendering ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
                 <RefreshCw className="h-3.5 w-3.5" />
               )}
-              {isRerendering ? "Burning Video..." : "Apply & Re-render"}
-            </button>
-
-            {/* Direct Download Video Button */}
-            <button
-              type="button"
-              onClick={(e) => void handleDownloadVideo(e)}
-              disabled={isRerendering}
-              className="btn-brand flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs"
-              title={
-                hasUnsavedChanges
-                  ? "Burns your edited script into the video and downloads the fresh MP4"
-                  : "Download final captioned video (.mp4)"
-              }
-            >
-              {isRerendering ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Download className="h-3.5 w-3.5" />
-              )}
-              <span>
-                {isRerendering
-                  ? "Burning..."
-                  : hasUnsavedChanges
-                  ? "Save & Download"
-                  : "Download Video"}
+              <span className="hidden sm:inline">
+                {isRerendering ? "Burning…" : "Re-render"}
               </span>
             </button>
 
-            {/* Export Dropdown */}
+            <button
+              type="button"
+              onClick={(e) => void handleDownloadVideo(e)}
+              disabled={isRerendering || isRetranscribing}
+              className="btn-accent flex cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>{hasUnsavedChanges ? "Save & Download" : "Download"}</span>
+            </button>
+
             <DropdownMenu>
-              <DropdownMenuTrigger
-                className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800"
-              >
+              <DropdownMenuTrigger className="flex cursor-pointer items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink">
                 Export
-                <ChevronDown className="h-3 w-3 opacity-60" />
+                <ChevronDown className="h-3 w-3 opacity-70" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56 p-1.5">
+              <DropdownMenuContent align="end" className="w-48 p-1">
                 <DropdownMenuItem
                   onClick={(e) => void handleDownloadVideo(e)}
-                  className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs cursor-pointer hover:bg-surface-2"
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-xs"
                 >
-                  <Video className="h-4 w-4 text-brand" />
-                  <div>
-                    <p className="font-semibold">Burned Video (.mp4)</p>
-                    <p className="text-[10px] text-ink-faint">
-                      {hasUnsavedChanges ? "Burns your latest edits" : "Hardcoded motion subtitles"}
-                    </p>
-                  </div>
+                  <Video className="h-3.5 w-3.5 text-brand" />
+                  <span>Video (.mp4)</span>
                 </DropdownMenuItem>
-
                 <DropdownMenuItem
                   onClick={() => handleExportSubtitle("srt")}
-                  className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs cursor-pointer hover:bg-surface-2"
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-xs"
                 >
-                  <FileText className="h-4 w-4 text-sky-400" />
-                  <div>
-                    <p className="font-semibold">SubRip Subtitles (.srt)</p>
-                    <p className="text-[10px] text-ink-faint">Instant export with latest edits</p>
-                  </div>
+                  <FileText className="h-3.5 w-3.5 text-ink-subtle" />
+                  <span>SubRip (.srt)</span>
                 </DropdownMenuItem>
-
                 <DropdownMenuItem
                   onClick={() => handleExportSubtitle("vtt")}
-                  className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs cursor-pointer hover:bg-surface-2"
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-xs"
                 >
-                  <FileText className="h-4 w-4 text-iris-400" />
-                  <div>
-                    <p className="font-semibold">WebVTT Subtitles (.vtt)</p>
-                    <p className="text-[10px] text-ink-faint">Web player captions with edits</p>
-                  </div>
+                  <FileText className="h-3.5 w-3.5 text-ink-subtle" />
+                  <span>WebVTT (.vtt)</span>
                 </DropdownMenuItem>
-
                 <DropdownMenuItem
                   onClick={() => handleExportSubtitle("txt")}
-                  className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs cursor-pointer hover:bg-surface-2"
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-xs"
                 >
-                  <FileText className="h-4 w-4 text-ink-faint" />
-                  <div>
-                    <p className="font-semibold">Plain Text Script (.txt)</p>
-                    <p className="text-[10px] text-ink-faint">Raw transcript with latest edits</p>
-                  </div>
+                  <FileText className="h-3.5 w-3.5 text-ink-subtle" />
+                  <span>Plain Text (.txt)</span>
                 </DropdownMenuItem>
-
                 <DropdownMenuItem
                   onClick={() => {
                     window.open(
                       `${backendBaseUrl}/api/export/${job.backendJobId}?format=ass&v=${videoVersion}`,
-                      "_blank"
+                      "_blank",
                     );
                   }}
-                  className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs cursor-pointer hover:bg-surface-2"
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-xs"
                 >
-                  <Sparkles className="h-4 w-4 text-highlight" />
-                  <div>
-                    <p className="font-semibold">SubStation Alpha (.ass)</p>
-                    <p className="text-[10px] text-ink-faint">Full styles & animation tags</p>
-                  </div>
+                  <Sparkles className="h-3.5 w-3.5 text-highlight" />
+                  <span>SubStation Alpha (.ass)</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
 
-
-            {/* Info toggle */}
-            <button
-              onClick={() => setShowMetadata(!showMetadata)}
-              className="flex h-8 w-8 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-              title="Job details & metadata"
-            >
-              <Info className="h-4 w-4" />
-            </button>
-
-            {/* Delete modal */}
             <AlertDialog>
               <AlertDialogTrigger
                 disabled={isDeleting}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-gray-400 hover:bg-brick-50 hover:text-brick-500 dark:hover:bg-brick-400/15 dark:hover:text-brick-200"
-                title="Delete this caption job"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-ink-subtle transition-colors hover:bg-brick-500/15 hover:text-brick-400"
+                title="Delete project"
+                aria-label="Delete project"
               >
-                {isDeleting ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Trash2 className="h-4 w-4" />
-                )}
+                {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Delete this caption job?</AlertDialogTitle>
+                  <AlertDialogTitle>Delete this video project?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This will permanently remove the video, transcript, and processed files.
+                    This permanently removes the video, transcript, and rendered output.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancel</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={() => void handleDelete()}
-                    className="bg-brick-400 hover:bg-brick-500"
+                    className="bg-brick-500 text-white hover:bg-brick-600"
                   >
                     Delete
                   </AlertDialogAction>
@@ -699,53 +582,24 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
           </div>
         </div>
 
-        {/* Notifications / Banners */}
         {rerenderSuccess && (
-          <div className="flex items-center justify-between bg-moss-500/15 px-4 py-1.5 text-xs font-semibold text-moss-600 dark:text-moss-400">
-            <div className="flex items-center gap-2">
-              <Check className="h-3.5 w-3.5" />
-              <span>Captions successfully re-burned! Video updated.</span>
-            </div>
-            {downloadUrl && (
-              <button
-                type="button"
-                onClick={(e) => void handleDownloadVideo(e)}
-                className="flex items-center gap-1 font-bold underline underline-offset-2 hover:opacity-80"
-              >
-                <Download className="h-3 w-3" />
-                Download Video
-              </button>
-            )}
+          <div className="flex items-center justify-center gap-2 border-t border-moss-500/20 bg-moss-500/10 px-4 py-1.5 text-xs font-medium text-moss-400">
+            <Check className="h-3.5 w-3.5" />
+            <span>Video updated successfully.</span>
           </div>
         )}
-
         {rerenderError && (
-          <div className="flex items-center justify-center gap-2 border-t border-brick-200 bg-brick-50 px-4 py-2 text-xs font-medium text-brick-600 dark:border-brick-400/25 dark:bg-brick-400/10 dark:text-brick-200">
+          <div className="border-t border-brick-500/25 bg-brick-500/10 px-4 py-1.5 text-center text-xs text-brick-300">
             {rerenderError}
-          </div>
-        )}
-
-        {hasUnsavedChanges && !rerenderSuccess && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-lemon-200 bg-lemon-50 px-4 py-2 text-xs text-lemon-600 dark:border-lemon-400/25 dark:bg-lemon-400/10 dark:text-lemon-200">
-            <span>
-              You have unsaved changes in your script or motion style. Preview is live in the video player.
-            </span>
-            <button
-              onClick={() => void handleRerender()}
-              disabled={isRerendering}
-              className="font-bold underline underline-offset-2 hover:opacity-80"
-            >
-              Click here to Re-render
-            </button>
           </div>
         )}
       </header>
 
-      {/* Main Studio Workspace */}
-      <main className="mx-auto max-w-7xl p-4 sm:p-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-          {/* Left Column: Video Player & Overlay (7 cols) */}
-          <div className="space-y-4 lg:col-span-7">
+      {/* Main Studio Split */}
+      <main className="mx-auto max-w-7xl p-4 sm:p-5">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+          {/* Left: Video Player (7 cols) */}
+          <div className="space-y-2.5 lg:col-span-7">
             <VideoOverlayPlayer
               videoUrl={videoUrl}
               downloadUrl={downloadUrl}
@@ -782,339 +636,203 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
               videoRef={videoRef}
             />
 
-            {/* Final Rendered Video Download & Export Card */}
-            <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-wash text-brand">
-                  <Video className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-semibold text-ink">
-                    Final Captioned Video
-                  </h3>
-                  <p className="truncate text-xs text-ink-subtle">
-                    {hasUnsavedChanges ? (
-                      <span className="font-semibold text-lemon-600 dark:text-lemon-300">
-                        Unsaved script edits &bull; Click to burn & download fresh MP4
-                      </span>
-                    ) : (
-                      `Hardcoded motion subtitles • ${currentStyleConfig?.name || job.captionStyle} style`
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={(e) => void handleDownloadVideo(e)}
-                  disabled={isRerendering}
-                  className="btn-brand flex items-center gap-2 px-4 py-2.5 text-xs"
-                  title="Download final captioned video (.mp4)"
-                >
-                  {isRerendering ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Download className="h-4 w-4" />
-                  )}
-                  {isRerendering
-                    ? "Burning Video..."
-                    : hasUnsavedChanges
-                    ? "Save Edits & Download Video (.mp4)"
-                    : "Download Video (.mp4)"}
-                </button>
-
-                <span className="flex items-center gap-0.5 rounded-xl border border-line bg-surface-2 p-1">
-                <button
-                  type="button"
-                  onClick={() => handleExportSubtitle("srt")}
-                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
-                  title="Download SRT Subtitles (includes latest edits)"
-                >
-                  <FileText className="h-3.5 w-3.5 text-sky-400" />
-                  SRT
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleExportSubtitle("vtt")}
-                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
-                  title="Download WebVTT Subtitles (includes latest edits)"
-                >
-                  <FileText className="h-3.5 w-3.5 text-iris-400" />
-                  VTT
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handleExportSubtitle("txt")}
-                  className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink"
-                  title="Download Plain Text Script (includes latest edits)"
-                >
-                  <FileText className="h-3.5 w-3.5 text-ink-faint" />
-                  TXT
-                </button>
-                </span>
-              </div>
-            </div>
-
-            {/* Quick Helper Tips */}
-            <div className="surface-card flex flex-wrap items-center justify-between gap-2 p-3 text-xs text-ink-subtle">
+            {/* Minimal 1-line metadata bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-ink-faint">
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-brand" />
-                <span>
-                  <strong>Tip:</strong> Click any word in the script on the right to edit its spelling or punctuation.
-                </span>
+                <span className="numeric">{formatDuration(job.durationSeconds || 0)}</span>
+                <span>·</span>
+                <span className="uppercase">{detectedLanguage}</span>
+                <span>·</span>
+                <span>{formatBytes(job.fileSize)}</span>
+                <span>·</span>
+                <span>{currentStyleConfig?.name || job.captionStyle}</span>
               </div>
-              <span className="chip border-line bg-surface-2 text-ink-faint">Space = play / pause</span>
+              <span className="font-mono text-[10px]">Space to play / pause</span>
             </div>
-
-            {/* Metadata Drawer (if toggled) */}
-            {showMetadata && (
-              <div className="surface-card p-4 shadow-sm">
-                <h3 className="text-eyebrow mb-3.5 text-ink-faint">
-                  Job telemetry
-                </h3>
-                <div className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
-                  <div>
-                    <span className="text-ink-faint">Duration</span>
-                    <p className="font-semibold text-ink">
-                      {formatDuration(job.durationSeconds || 0)}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-ink-faint">Language</span>
-                    <p className="font-semibold text-ink uppercase">
-                      {detectedLanguage}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-ink-faint">File Size</span>
-                    <p className="font-semibold text-ink">
-                      {formatBytes(job.fileSize)}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-ink-faint">Initial Render</span>
-                    <p className="font-semibold text-ink">
-                      {job.processingTimeMs ? `${(job.processingTimeMs / 1000).toFixed(1)}s` : "-"}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
 
-          {/* Right Column: Studio Editor (5 cols) */}
-          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 lg:col-span-5">
-            {/* Tab Selector */}
-            <div className="flex border-b border-gray-200 bg-gray-50/50 p-1 dark:border-gray-800 dark:bg-gray-950/50">
+          {/* Right: Transcript & Style Inspector (5 cols) */}
+          <div className="surface-card overflow-hidden lg:col-span-5">
+            <div className="flex border-b border-line bg-surface-2/60 p-1">
               <button
+                type="button"
                 onClick={() => setActiveTab("transcript")}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-all ${
+                className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition-colors ${
                   activeTab === "transcript"
-                    ? "bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-white"
-                    : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                    ? "bg-surface-3 text-ink"
+                    : "text-ink-subtle hover:text-ink"
                 }`}
               >
-                <FileText className="h-3.5 w-3.5 text-brand" />
-                Script & Words
+                <FileText className="h-3.5 w-3.5" />
+                Transcript
               </button>
-
               <button
+                type="button"
                 onClick={() => setActiveTab("style")}
-                className={`flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-xs font-semibold transition-all ${
+                className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition-colors ${
                   activeTab === "style"
-                    ? "bg-white text-gray-900 shadow-sm dark:bg-gray-900 dark:text-white"
-                    : "text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+                    ? "bg-surface-3 text-ink"
+                    : "text-ink-subtle hover:text-ink"
                 }`}
               >
-                <Palette className="h-3.5 w-3.5 text-highlight" />
-                Motion & Style
+                <Palette className="h-3.5 w-3.5" />
+                Style
               </button>
             </div>
 
-            {/* Tab Body */}
-            <div>
-              {activeTab === "transcript" && (
-                isLoadingTranscript ? (
-                  <div className="flex h-80 flex-col items-center justify-center gap-3 p-6 text-center">
-                    <Loader2 className="h-6 w-6 animate-spin text-brand" />
-                    <p className="text-xs text-gray-500">Loading transcript words...</p>
-                  </div>
-                ) : transcript ? (
-                  <div>
-                    {/* Compact Re-transcribe Bar for Tagalog / Taglish / Large v3 upgrades */}
-                    <div className="border-b border-gray-200 bg-gray-50/70 px-4 py-2.5 dark:border-gray-800 dark:bg-gray-950/60">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5 text-[11px] text-ink-subtle">
-                          <Languages className="h-3.5 w-3.5 text-brand" />
-                          <span>
-                            Detected:{" "}
-                            <strong className="uppercase text-ink">
-                              {detectedLanguage}
-                            </strong>
-                          </span>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setShowRetranscribe((v) => !v)}
-                          disabled={isRetranscribing || isRerendering}
-                          className="cursor-pointer rounded-lg border border-brand/30 bg-brand/10 px-2.5 py-1 text-[11px] font-semibold text-brand transition-colors hover:bg-brand/20 disabled:opacity-50"
-                        >
-                          {showRetranscribe
-                            ? "Close Re-transcribe"
-                            : "Re-transcribe (Tagalog / Model)"}
-                        </button>
-                      </div>
-
-                      {showRetranscribe && (
-                        <div className="mt-2.5 space-y-2 rounded-xl border border-line bg-surface p-3">
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <div>
-                              <label className="mb-1 block text-[10.5px] font-medium text-ink-faint">
-                                Language Mode
-                              </label>
-                              <select
-                                value={retranscribeLang}
-                                onChange={(e) =>
-                                  setRetranscribeLang(
-                                    e.target.value as TranscriptionLanguageOption
-                                  )
-                                }
-                                disabled={isRetranscribing}
-                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
-                              >
-                                {TRANSCRIPTION_LANGUAGES.map((lang) => (
-                                  <option key={lang.id} value={lang.id}>
-                                    {lang.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <div>
-                              <label className="mb-1 block text-[10.5px] font-medium text-ink-faint">
-                                Accuracy Model
-                              </label>
-                              <select
-                                value={retranscribeModel}
-                                onChange={(e) =>
-                                  setRetranscribeModel(
-                                    e.target.value as WhisperModelTier
-                                  )
-                                }
-                                disabled={isRetranscribing}
-                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
-                              >
-                                {WHISPER_MODEL_TIERS.map((tier) => (
-                                  <option key={tier.id} value={tier.id}>
-                                    {tier.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </div>
-                          <div>
-                            <label className="mb-1 block text-[10.5px] font-medium text-ink-faint">
-                              Boost Words / Names / Slang (optional)
-                            </label>
-                            <input
-                              type="text"
-                              value={retranscribeHotwords}
-                              onChange={(e) =>
-                                setRetranscribeHotwords(e.target.value)
-                              }
-                              disabled={isRetranscribing}
-                              maxLength={300}
-                              placeholder="e.g. Sige, lodi, budol, brand names..."
-                              className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint outline-none focus:border-brand"
-                            />
-                          </div>
-                          <div className="flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => void handleRetranscribe()}
-                              disabled={isRetranscribing || isRerendering}
-                              className="btn-brand flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
-                            >
-                              {isRetranscribing ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <RefreshCw className="h-3.5 w-3.5" />
-                              )}
-                              {isRetranscribing
-                                ? "Re-transcribing..."
-                                : "Re-transcribe & Re-burn"}
-                            </button>
-                          </div>
-                        </div>
-                      )}
+            {activeTab === "transcript" &&
+              (isLoadingTranscript ? (
+                <div className="flex h-72 flex-col items-center justify-center gap-2.5 p-6">
+                  <Loader2 className="h-5 w-5 animate-spin text-brand" />
+                  <p className="text-xs text-ink-subtle">Loading transcript…</p>
+                </div>
+              ) : transcript ? (
+                <div>
+                  {/* Compact Re-transcribe Bar */}
+                  <div className="border-b border-line bg-surface-2/40 px-3.5 py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 text-[11px] text-ink-subtle">
+                        <Languages className="h-3.5 w-3.5 text-brand" />
+                        Language:{" "}
+                        <strong className="uppercase text-ink">{detectedLanguage}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowRetranscribe((v) => !v)}
+                        disabled={isRetranscribing || isRerendering}
+                        className="cursor-pointer rounded-md border border-line bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink disabled:opacity-40"
+                      >
+                        {showRetranscribe ? "Close" : "Re-transcribe"}
+                      </button>
                     </div>
 
-                    <TranscriptEditor
-                      transcript={transcript}
-                      currentTime={currentTime}
-                      activeSegmentIndex={activeSegmentIndex}
-                      onSeek={handleSeek}
-                      onChangeTranscript={(newTranscript) => {
-                        setTranscript(newTranscript);
-                        setHasUnsavedChanges(true);
-                      }}
-                      autoScroll={autoScroll}
-                      onToggleAutoScroll={() => setAutoScroll(!autoScroll)}
-                    />
+                    {showRetranscribe && (
+                      <div className="mt-2.5 space-y-2 rounded-xl border border-line bg-surface p-3">
+                        <div className="grid grid-cols-2 gap-2">
+                          <select
+                            aria-label="Language mode"
+                            value={retranscribeLang}
+                            onChange={(e) =>
+                              setRetranscribeLang(
+                                e.target.value as TranscriptionLanguageOption,
+                              )
+                            }
+                            disabled={isRetranscribing}
+                            className="rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                          >
+                            {TRANSCRIPTION_LANGUAGES.map((lang) => (
+                              <option key={lang.id} value={lang.id}>
+                                {lang.label}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            aria-label="Accuracy model"
+                            value={retranscribeModel}
+                            onChange={(e) =>
+                              setRetranscribeModel(e.target.value as WhisperModelTier)
+                            }
+                            disabled={isRetranscribing}
+                            className="rounded-lg border border-line bg-surface-2 px-2 py-1.5 text-xs text-ink outline-none focus:border-brand"
+                          >
+                            {WHISPER_MODEL_TIERS.map((tier) => (
+                              <option key={tier.id} value={tier.id}>
+                                {tier.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <input
+                          type="text"
+                          value={retranscribeHotwords}
+                          onChange={(e) => setRetranscribeHotwords(e.target.value)}
+                          disabled={isRetranscribing}
+                          maxLength={300}
+                          placeholder="Boost words (e.g. Sige, lodi, budol, names…)"
+                          className="w-full rounded-lg border border-line bg-surface-2 px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint outline-none focus:border-brand"
+                        />
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => void handleRetranscribe()}
+                            disabled={isRetranscribing || isRerendering}
+                            className="btn-brand flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs"
+                          >
+                            {isRetranscribing ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <RefreshCw className="h-3.5 w-3.5" />
+                            )}
+                            {isRetranscribing ? "Transcribing…" : "Re-transcribe & Burn"}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                ) : (
-                  <div className="p-6 text-center text-xs text-gray-400">
-                    Failed to load transcript.
-                  </div>
-                )
-              )}
 
-              {activeTab === "style" && (
-                <div>
-                  <div className="border-b border-gray-200 px-5 pt-4 pb-3 dark:border-gray-800">
-                    <SavedPresetsBar
-                      currentSettings={{
-                        captionStyle: selectedStyle,
-                        captionPosition,
-                        customFont,
-                        fontSize,
-                        captionMode,
-                        autoEmojis,
-                        multiColor,
-                        fontWeight,
-                        fontStyle,
-                        textCasing,
-                        primaryColor,
-                        highlightColor,
-                        outlineColor,
-                        outlineSize,
-                        backgroundColor,
-                      }}
-                      onApplyPreset={(s: SavedPresetSettings) => {
-                        setSelectedStyle(s.captionStyle);
-                        const cfg = CAPTION_STYLE_CONFIGS[s.captionStyle];
-                        if (cfg) setAnimationType(cfg.animationType);
-                        setCaptionPosition(s.captionPosition);
-                        setCustomFont(s.customFont);
-                        setFontSize(s.fontSize);
-                        setCaptionMode(s.captionMode);
-                        setAutoEmojis(s.autoEmojis);
-                        setMultiColor(s.multiColor);
-                        setFontWeight(s.fontWeight);
-                        setFontStyle(s.fontStyle);
-                        setTextCasing(s.textCasing);
-                        setPrimaryColor(s.primaryColor);
-                        setHighlightColor(s.highlightColor);
-                        setOutlineColor(s.outlineColor);
-                        setOutlineSize(s.outlineSize);
-                        setBackgroundColor(s.backgroundColor);
-                        setHasUnsavedChanges(true);
-                      }}
-                    />
-                  </div>
-                  <StyleMotionEditor
+                  <TranscriptEditor
+                    transcript={transcript}
+                    currentTime={currentTime}
+                    activeSegmentIndex={activeSegmentIndex}
+                    onSeek={handleSeek}
+                    onChangeTranscript={(newTranscript) => {
+                      setTranscript(newTranscript);
+                      setHasUnsavedChanges(true);
+                    }}
+                    autoScroll={autoScroll}
+                    onToggleAutoScroll={() => setAutoScroll(!autoScroll)}
+                  />
+                </div>
+              ) : (
+                <div className="p-6 text-center text-xs text-ink-faint">
+                  Transcript unavailable.
+                </div>
+              ))}
+
+            {activeTab === "style" && (
+              <div>
+                <div className="border-b border-line p-3">
+                  <SavedPresetsBar
+                    currentSettings={{
+                      captionStyle: selectedStyle,
+                      captionPosition,
+                      customFont,
+                      fontSize,
+                      captionMode,
+                      autoEmojis,
+                      multiColor,
+                      fontWeight,
+                      fontStyle,
+                      textCasing,
+                      primaryColor,
+                      highlightColor,
+                      outlineColor,
+                      outlineSize,
+                      backgroundColor,
+                    }}
+                    onApplyPreset={(s: SavedPresetSettings) => {
+                      setSelectedStyle(s.captionStyle);
+                      const cfg = CAPTION_STYLE_CONFIGS[s.captionStyle];
+                      if (cfg) setAnimationType(cfg.animationType);
+                      setCaptionPosition(s.captionPosition);
+                      setCustomFont(s.customFont);
+                      setFontSize(s.fontSize);
+                      setCaptionMode(s.captionMode);
+                      setAutoEmojis(s.autoEmojis);
+                      setMultiColor(s.multiColor);
+                      setFontWeight(s.fontWeight);
+                      setFontStyle(s.fontStyle);
+                      setTextCasing(s.textCasing);
+                      setPrimaryColor(s.primaryColor);
+                      setHighlightColor(s.highlightColor);
+                      setOutlineColor(s.outlineColor);
+                      setOutlineSize(s.outlineSize);
+                      setBackgroundColor(s.backgroundColor);
+                      setHasUnsavedChanges(true);
+                    }}
+                  />
+                </div>
+                <StyleMotionEditor
                   selectedStyle={selectedStyle}
                   onSelectStyle={handleSelectStyle}
                   animationType={animationType}
@@ -1194,34 +912,25 @@ export function CaptionResultViewer({ job }: CaptionResultViewerProps) {
                   }}
                   onResetDefaults={handleResetDefaults}
                 />
-                </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </div>
       </main>
 
-      {/* Re-rendering / Re-transcribing Modal Overlay */}
       {(isRerendering || isRetranscribing) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="flex max-w-sm flex-col items-center gap-4 rounded-2xl bg-white p-6 text-center shadow-2xl dark:bg-gray-900 border border-gray-100 dark:border-gray-800">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand/10 text-brand">
-              <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="surface-card flex max-w-xs flex-col items-center gap-3 p-6 text-center shadow-xl">
+            <Loader2 className="h-7 w-7 animate-spin text-brand" />
             <div>
-              <h3 className="text-base font-bold text-ink">
-                {isRetranscribing
-                  ? "Re-transcribing Audio"
-                  : "Burning Captions into Video"}
+              <h3 className="text-sm font-semibold text-ink">
+                {isRetranscribing ? "Re-transcribing Audio" : "Burning Captions"}
               </h3>
-              <p className="mt-1.5 text-xs text-ink-subtle">
+              <p className="mt-1 text-xs text-ink-subtle">
                 {isRetranscribing
-                  ? "Running Whisper speech recognition with your updated language/model settings and re-burning captions..."
-                  : "Encoding your edited words and motion subtitles into a fresh MP4. Your download will start automatically once finished..."}
+                  ? "Running Whisper on GPU and re-burning subtitles…"
+                  : "Encoding your updated captions into MP4…"}
               </p>
-            </div>
-            <div className="w-full bg-surface-2 rounded-full h-1.5 overflow-hidden">
-              <div className="bg-brand h-full w-full animate-pulse" />
             </div>
           </div>
         </div>

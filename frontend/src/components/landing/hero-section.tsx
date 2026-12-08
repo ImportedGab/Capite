@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Palette, Sparkles, Globe, ArrowRight, Wand2, Languages } from "lucide-react";
+import { ArrowRight, Languages } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { VideoDropzone } from "~/components/video-dropzone";
 import { CaptionStylePicker } from "~/components/caption-style-picker";
@@ -11,7 +11,6 @@ import type { SavedPresetSettings } from "~/lib/saved-presets";
 import { ProcessingView } from "~/components/processing-view";
 import { submitCaptionJob } from "~/actions/captions";
 import {
-  CAPTION_STYLES,
   CAPTION_STYLE_CONFIGS,
   DEFAULT_CAPTION_STYLE,
   DEFAULT_CAPTION_POSITION,
@@ -31,32 +30,6 @@ import {
 } from "~/types/caption";
 
 type ViewState = "idle" | "uploading" | "processing" | "complete";
-
-const STYLE_COUNT = CAPTION_STYLES.length;
-
-const trustIndicators = [
-  { icon: Palette, text: `${STYLE_COUNT} motion styles`, tint: "bg-iris-100 text-iris-500 dark:bg-iris-500/15 dark:text-iris-300" },
-  { icon: Sparkles, text: "Word-level script editor", tint: "bg-lemon-100 text-lemon-600 dark:bg-lemon-400/15 dark:text-lemon-300" },
-  { icon: Globe, text: "100+ languages", tint: "bg-sky-100 text-sky-500 dark:bg-sky-400/15 dark:text-sky-300" },
-];
-
-const stats = [
-  { value: String(STYLE_COUNT), label: "Caption styles" },
-  { value: "100+", label: "Languages" },
-  { value: "$0", label: "Always free" },
-];
-
-/** Numbered column header, borrowed from imagine.art's panel labelling. */
-function StepLabel({ n, children }: { n: number; children: React.ReactNode }) {
-  return (
-    <div className="flex items-center gap-2">
-      <span className="text-eyebrow grid h-[18px] w-[18px] place-items-center rounded-full bg-brand text-[10px] text-brand-ink">
-        {n}
-      </span>
-      <span className="text-eyebrow text-ink-faint">{children}</span>
-    </div>
-  );
-}
 
 export function HeroSection() {
   const router = useRouter();
@@ -135,57 +108,26 @@ export function HeroSection() {
     formData.append("captionStyle", selectedStyle);
     formData.append("captionPosition", String(captionPosition));
     formData.append("durationSeconds", String(fileDuration));
-    if (customFont) {
-      formData.append("customFont", customFont);
-    }
-    if (fontSize !== 100) {
-      formData.append("fontSize", String(fontSize));
-    }
-    if (captionMode !== "phrase") {
-      formData.append("captionMode", captionMode);
-    }
-    if (autoEmojis !== "off") {
-      formData.append("autoEmojis", autoEmojis);
-    }
-    if (multiColor) {
-      formData.append("multiColor", "true");
-    }
-    if (fontWeight !== "default") {
-      formData.append("fontWeight", fontWeight);
-    }
-    if (weightTransition !== "none") {
-      formData.append("weightTransition", weightTransition);
-    }
-    if (fontStyle !== "default") {
-      formData.append("fontStyle", fontStyle);
-    }
-    if (textCasing !== "default") {
-      formData.append("textCasing", textCasing);
-    }
-    if (primaryColor) {
-      formData.append("primaryColor", primaryColor);
-    }
-    if (highlightColor) {
-      formData.append("highlightColor", highlightColor);
-    }
-    if (outlineColor) {
-      formData.append("outlineColor", outlineColor);
-    }
-    if (outlineSize !== null) {
-      formData.append("outlineSize", String(outlineSize));
-    }
-    if (backgroundColor) {
-      formData.append("backgroundColor", backgroundColor);
-    }
+    if (customFont) formData.append("customFont", customFont);
+    if (fontSize !== 100) formData.append("fontSize", String(fontSize));
+    if (captionMode !== "phrase") formData.append("captionMode", captionMode);
+    if (autoEmojis !== "off") formData.append("autoEmojis", autoEmojis);
+    if (multiColor) formData.append("multiColor", "true");
+    if (fontWeight !== "default") formData.append("fontWeight", fontWeight);
+    if (weightTransition !== "none") formData.append("weightTransition", weightTransition);
+    if (fontStyle !== "default") formData.append("fontStyle", fontStyle);
+    if (textCasing !== "default") formData.append("textCasing", textCasing);
+    if (primaryColor) formData.append("primaryColor", primaryColor);
+    if (highlightColor) formData.append("highlightColor", highlightColor);
+    if (outlineColor) formData.append("outlineColor", outlineColor);
+    if (outlineSize !== null) formData.append("outlineSize", String(outlineSize));
+    if (backgroundColor) formData.append("backgroundColor", backgroundColor);
     if (transcriptionLanguage !== "auto") {
       formData.append("transcriptionLanguage", transcriptionLanguage);
     }
     formData.append("whisperModel", whisperModel);
-    if (hotwords.trim()) {
-      formData.append("hotwords", hotwords.trim());
-    }
+    if (hotwords.trim()) formData.append("hotwords", hotwords.trim());
 
-    // Simulate upload progress while the server action runs
     const progressInterval = setInterval(() => {
       setUploadProgress((prev) => {
         if (prev === null || prev >= 90) return prev;
@@ -227,390 +169,244 @@ export function HeroSection() {
   const isProcessing = viewState === "processing";
   const styleConfig = CAPTION_STYLE_CONFIGS[selectedStyle];
 
-  return (
-    <section className="bg-grain relative overflow-hidden pt-16">
-      {/* Layered background: aurora wash over an engineering grid. */}
-      <div aria-hidden className="bg-aurora absolute inset-0" />
-      <div aria-hidden className="bg-grid absolute inset-0 opacity-60" />
-      <div
-        aria-hidden
-        className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-canvas"
-      />
-
-      <div className="relative z-10 container mx-auto px-6 pt-16 pb-20">
-        {/* ---------------- Headline block ---------------- */}
-        <div className="mx-auto max-w-3xl text-center">
-          <div
-            className="animate-fade-up mb-7 inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 py-1.5 pr-4 pl-1.5 shadow-xs backdrop-blur-sm"
-          >
-            <span className="grid h-5 w-5 place-items-center rounded-full bg-brand-wash">
-              <span className="animate-soft-pulse h-1.5 w-1.5 rounded-full bg-brand" />
-            </span>
-            <span className="text-[12.5px] font-medium tracking-[-0.01em] text-ink-muted">
-              Free &amp; open source — no account, no limits
-            </span>
-          </div>
-
-          <h1
-            className="text-display animate-fade-up mb-6 text-[3.25rem] text-ink sm:text-6xl lg:text-[4.5rem]"
-            style={{ "--stagger": "0.06s" } as React.CSSProperties}
-          >
-            Capite
-            <br />
-            <span className="text-brand">AI Video Captions</span>
-          </h1>
-
-          <p
-            className="animate-fade-up mx-auto mb-9 max-w-[54ch] text-[17px] leading-relaxed text-ink-muted sm:text-lg"
-            style={{ "--stagger": "0.12s" } as React.CSSProperties}
-          >
-            Drop in a video and get back{" "}
-            <span className="text-editorial text-[1.12em] text-ink">
-              caption motion
-            </span>{" "}
-            that actually holds attention — {STYLE_COUNT} styles, word-level timing you can
-            edit, and export in any format.
-          </p>
-
-          <div
-            className="animate-fade-up mb-4 flex flex-wrap items-center justify-center gap-2"
-            style={{ "--stagger": "0.18s" } as React.CSSProperties}
-          >
-            {trustIndicators.map((indicator) => (
-              <div
-                key={indicator.text}
-                className="flex items-center gap-2 rounded-full border border-line bg-surface/70 py-1.5 pr-3.5 pl-1.5 backdrop-blur-sm"
-              >
-                <span
-                  className={`grid h-6 w-6 place-items-center rounded-full ${indicator.tint}`}
-                >
-                  <indicator.icon className="h-3.5 w-3.5" />
-                </span>
-                <span className="text-[12.5px] font-medium text-ink-muted">
-                  {indicator.text}
-                </span>
-              </div>
-            ))}
-          </div>
+  if (isProcessing && jobId) {
+    return (
+      <section className="mx-auto max-w-2xl px-4 py-12 sm:px-6">
+        <div className="surface-card p-6">
+          <ProcessingView
+            jobId={jobId}
+            onComplete={handleProcessingComplete}
+            onError={handleProcessingError}
+          />
         </div>
+      </section>
+    );
+  }
 
-        {/* ---------------- Workbench ---------------- */}
-        <div
-          id="upload"
-          className="animate-fade-up mx-auto mt-12 max-w-5xl"
-          style={{ "--stagger": "0.24s" } as React.CSSProperties}
-        >
-          <div className="surface-card overflow-hidden shadow-xl">
-            {isProcessing && jobId ? (
-              <div className="p-5 sm:p-6">
-                <ProcessingView
-                  jobId={jobId}
-                  onComplete={handleProcessingComplete}
-                  onError={handleProcessingError}
-                />
+  return (
+    <section className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      {error && (
+        <div className="mb-4 flex items-center gap-2.5 rounded-xl border border-brick-500/30 bg-brick-500/10 px-4 py-2.5 text-xs text-brick-300">
+          <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full bg-brick-500 text-[10px] font-bold text-white">
+            !
+          </span>
+          <span>{error}</span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        {/* Left: Video, Speech & Style Controls */}
+        <div className="min-w-0 space-y-4">
+          {/* Card 1: Source Video & Speech Recognition */}
+          <div className="surface-card space-y-3 p-4">
+            <VideoDropzone
+              file={file}
+              onFileSelect={handleFileSelect}
+              onFileClear={handleFileClear}
+              uploadProgress={uploadProgress}
+              disabled={isUploading}
+            />
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink-subtle">
+                <Languages className="h-3.5 w-3.5 text-brand" />
+                <span>Speech</span>
               </div>
-            ) : (
-              <>
-                {/* Card chrome — a window bar that frames the tool */}
-                <div className="flex items-center justify-between gap-4 border-b border-line bg-surface-2/60 px-5 py-3">
-                  <div className="flex items-center gap-2">
-                    <Wand2 className="h-[15px] w-[15px] text-brand" />
-                    <span className="text-[13px] font-semibold tracking-[-0.01em] text-ink">
-                      Caption studio
-                    </span>
-                  </div>
-                  <span className="text-eyebrow hidden text-ink-faint sm:block">
-                    Runs on your machine
-                  </span>
-                </div>
 
-                <div className="p-5 sm:p-6">
-                  {error && (
-                    <div className="mb-5 flex items-start gap-3 rounded-xl border border-brick-200 bg-brick-50 px-4 py-3 dark:border-brick-400/30 dark:bg-brick-400/10">
-                      <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-brick-400 text-[11px] font-bold text-white">
-                        !
-                      </span>
-                      <p className="text-sm leading-relaxed text-brick-600 dark:text-brick-200">
-                        {error}
-                      </p>
-                    </div>
-                  )}
+              <select
+                aria-label="Spoken language"
+                value={transcriptionLanguage}
+                onChange={(e) =>
+                  setTranscriptionLanguage(
+                    e.target.value as TranscriptionLanguageOption,
+                  )
+                }
+                disabled={isUploading}
+                className="rounded-lg border border-line bg-surface-2 px-2.5 py-1 text-xs text-ink outline-none focus:border-brand"
+              >
+                {TRANSCRIPTION_LANGUAGES.map((lang) => (
+                  <option key={lang.id} value={lang.id}>
+                    {lang.label}
+                  </option>
+                ))}
+              </select>
 
-                  <div className="flex flex-col gap-7 lg:flex-row lg:items-start lg:gap-8">
-                    {/* Left: source + style */}
-                    <div className="flex min-w-0 flex-1 flex-col gap-6">
-                      <div className="flex flex-col gap-3">
-                        <StepLabel n={1}>Source video</StepLabel>
-                        <VideoDropzone
-                          file={file}
-                          onFileSelect={handleFileSelect}
-                          onFileClear={handleFileClear}
-                          uploadProgress={uploadProgress}
-                          disabled={isUploading}
-                        />
+              <button
+                type="button"
+                onClick={() =>
+                  setTranscriptionLanguage(
+                    transcriptionLanguage === "taglish" ? "auto" : "taglish",
+                  )
+                }
+                disabled={isUploading}
+                className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  transcriptionLanguage === "taglish"
+                    ? "border-brand bg-brand-wash text-brand"
+                    : "border-line bg-surface-2 text-ink-muted hover:border-line-strong hover:text-ink"
+                }`}
+              >
+                {transcriptionLanguage === "taglish" ? "✓ Taglish" : "Taglish"}
+              </button>
 
-                        {/* Speech recognition controls (Tagalog / Taglish, model accuracy, boost words) */}
-                        <div className="rounded-xl border border-line bg-surface-2/60 p-3 space-y-2.5">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
-                              <Languages className="h-3.5 w-3.5 text-brand" />
-                              Speech Recognition
-                            </span>
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setTranscriptionLanguage(
-                                    transcriptionLanguage === "taglish" ? "auto" : "taglish"
-                                  )
-                                }
-                                className={`cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
-                                  transcriptionLanguage === "taglish"
-                                    ? "border-brand bg-brand/15 text-brand font-semibold"
-                                    : "border-line bg-surface text-ink-muted hover:border-brand/50 hover:text-ink"
-                                }`}
-                                title="Optimize Whisper for Tagalog & Taglish code-switching"
-                              >
-                                {transcriptionLanguage === "taglish"
-                                  ? "✓ Tagalog / Taglish Active"
-                                  : "Quick: Tagalog / Taglish"}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setShowHotwords((v) => !v)}
-                                className="cursor-pointer rounded-full border border-line bg-surface px-2 py-0.5 text-[10.5px] font-medium text-ink-subtle transition-colors hover:border-line-strong hover:text-ink"
-                              >
-                                {showHotwords ? "Hide boost words" : "+ Boost words"}
-                              </button>
-                            </div>
-                          </div>
+              <select
+                aria-label="Whisper accuracy model"
+                value={whisperModel}
+                onChange={(e) =>
+                  setWhisperModel(e.target.value as WhisperModelTier)
+                }
+                disabled={isUploading}
+                className="rounded-lg border border-line bg-surface-2 px-2.5 py-1 text-xs text-ink outline-none focus:border-brand"
+              >
+                {WHISPER_MODEL_TIERS.map((tier) => (
+                  <option key={tier.id} value={tier.id}>
+                    {tier.label}
+                  </option>
+                ))}
+              </select>
 
-                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                            <div>
-                              <label
-                                htmlFor="speech-language"
-                                className="mb-1 block text-[10.5px] font-medium text-ink-faint"
-                              >
-                                Spoken Language
-                              </label>
-                              <select
-                                id="speech-language"
-                                value={transcriptionLanguage}
-                                onChange={(e) =>
-                                  setTranscriptionLanguage(
-                                    e.target.value as TranscriptionLanguageOption
-                                  )
-                                }
-                                disabled={isUploading}
-                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
-                              >
-                                {TRANSCRIPTION_LANGUAGES.map((lang) => (
-                                  <option key={lang.id} value={lang.id}>
-                                    {lang.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
+              <button
+                type="button"
+                onClick={() => setShowHotwords((v) => !v)}
+                className="ml-auto cursor-pointer text-[11px] font-medium text-ink-subtle transition-colors hover:text-ink"
+              >
+                {showHotwords ? "Hide boost words" : "+ Boost words"}
+              </button>
+            </div>
 
-                            <div>
-                              <label
-                                htmlFor="whisper-model"
-                                className="mb-1 block text-[10.5px] font-medium text-ink-faint"
-                              >
-                                Accuracy Model
-                              </label>
-                              <select
-                                id="whisper-model"
-                                value={whisperModel}
-                                onChange={(e) =>
-                                  setWhisperModel(e.target.value as WhisperModelTier)
-                                }
-                                disabled={isUploading}
-                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink outline-none focus:border-brand"
-                              >
-                                {WHISPER_MODEL_TIERS.map((tier) => (
-                                  <option key={tier.id} value={tier.id}>
-                                    {tier.label}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </div>
-
-                          {showHotwords && (
-                            <div>
-                              <label
-                                htmlFor="boost-words"
-                                className="mb-1 block text-[10.5px] font-medium text-ink-faint"
-                              >
-                                Boost Words / Names / Slang (optional)
-                              </label>
-                              <input
-                                id="boost-words"
-                                type="text"
-                                value={hotwords}
-                                onChange={(e) => setHotwords(e.target.value)}
-                                disabled={isUploading}
-                                maxLength={300}
-                                placeholder="e.g. Sige, lodi, budol, chika, Jollibee, brand names..."
-                                className="w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs text-ink placeholder:text-ink-faint outline-none focus:border-brand"
-                              />
-                            </div>
-                          )}
-                        </div>
-                      </div>
-
-                      <div className="flex flex-col gap-3">
-                        <StepLabel n={2}>Caption style</StepLabel>
-                        <SavedPresetsBar
-                          currentSettings={{
-                            captionStyle: selectedStyle,
-                            captionPosition,
-                            customFont,
-                            fontSize,
-                            captionMode,
-                            autoEmojis,
-                            multiColor,
-                            fontWeight,
-                            weightTransition,
-                            fontStyle,
-                            textCasing,
-                            primaryColor,
-                            highlightColor,
-                            outlineColor,
-                            outlineSize,
-                            backgroundColor,
-                          }}
-                          onApplyPreset={(s: SavedPresetSettings) => {
-                            setSelectedStyle(s.captionStyle);
-                            setCaptionPosition(s.captionPosition);
-                            setCustomFont(s.customFont);
-                            setFontSize(s.fontSize);
-                            setCaptionMode(s.captionMode);
-                            setAutoEmojis(s.autoEmojis);
-                            setMultiColor(s.multiColor);
-                            setFontWeight(s.fontWeight);
-                            setWeightTransition(s.weightTransition ?? "none");
-                            setFontStyle(s.fontStyle);
-                            setTextCasing(s.textCasing);
-                            setPrimaryColor(s.primaryColor);
-                            setHighlightColor(s.highlightColor);
-                            setOutlineColor(s.outlineColor);
-                            setOutlineSize(s.outlineSize);
-                            setBackgroundColor(s.backgroundColor);
-                          }}
-                        />
-                        <CaptionStylePicker
-                          selectedStyle={selectedStyle}
-                          onStyleChange={handleStyleChange}
-                          customFont={customFont}
-                          onFontChange={setCustomFont}
-                          fontSize={fontSize}
-                          onFontSizeChange={setFontSize}
-                          captionMode={captionMode}
-                          onCaptionModeChange={setCaptionMode}
-                          autoEmojis={autoEmojis}
-                          onAutoEmojisChange={setAutoEmojis}
-                          multiColor={multiColor}
-                          onMultiColorChange={setMultiColor}
-                          fontWeight={fontWeight}
-                          onFontWeightChange={setFontWeight}
-                          weightTransition={weightTransition}
-                          onWeightTransitionChange={setWeightTransition}
-                          fontStyle={fontStyle}
-                          onFontStyleChange={setFontStyle}
-                          textCasing={textCasing}
-                          onTextCasingChange={setTextCasing}
-                          primaryColor={primaryColor}
-                          onPrimaryColorChange={setPrimaryColor}
-                          highlightColor={highlightColor}
-                          onHighlightColorChange={setHighlightColor}
-                          outlineColor={outlineColor}
-                          onOutlineColorChange={setOutlineColor}
-                          outlineSize={outlineSize}
-                          onOutlineSizeChange={setOutlineSize}
-                          backgroundColor={backgroundColor}
-                          onBackgroundColorChange={setBackgroundColor}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Right: live preview */}
-                    <div className="flex shrink-0 flex-col gap-3 lg:w-[232px]">
-                      <StepLabel n={3}>Live preview</StepLabel>
-                      <div className="flex justify-center lg:justify-start">
-                        <CaptionPreview
-                          style={styleConfig}
-                          position={captionPosition}
-                          onPositionChange={setCaptionPosition}
-                          customFont={customFont}
-                          fontSize={fontSize}
-                          captionMode={captionMode}
-                          autoEmojis={autoEmojis}
-                          multiColor={multiColor}
-                          fontWeight={fontWeight}
-                          weightTransition={weightTransition}
-                          fontStyle={fontStyle}
-                          textCasing={textCasing}
-                          customPrimaryColor={primaryColor}
-                          customHighlightColor={highlightColor}
-                          customOutlineColor={outlineColor}
-                          customOutlineSize={outlineSize}
-                          customBackgroundColor={backgroundColor}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Action bar */}
-                <div className="flex flex-col gap-3 border-t border-line bg-surface-2/60 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-xs leading-relaxed text-ink-faint">
-                    MP4, MOV or WebM · up to 500&nbsp;MB · nothing leaves your
-                    server
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void handleSubmit()}
-                    disabled={!file || isUploading}
-                    className="btn-accent group inline-flex w-full items-center justify-center gap-2 px-6 py-3 text-[15px] sm:w-auto"
-                  >
-                    {isUploading ? (
-                      <>
-                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                        Uploading…
-                      </>
-                    ) : (
-                      <>
-                        Generate captions
-                        <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                      </>
-                    )}
-                  </button>
-                </div>
-              </>
+            {showHotwords && (
+              <input
+                type="text"
+                value={hotwords}
+                onChange={(e) => setHotwords(e.target.value)}
+                disabled={isUploading}
+                maxLength={300}
+                placeholder="Boost words, slang or names (e.g. Sige, lodi, budol, brand names...)"
+                className="w-full rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-xs text-ink placeholder:text-ink-faint outline-none focus:border-brand"
+              />
             )}
           </div>
+
+          {/* Card 2: Saved Presets */}
+          <SavedPresetsBar
+            currentSettings={{
+              captionStyle: selectedStyle,
+              captionPosition,
+              customFont,
+              fontSize,
+              captionMode,
+              autoEmojis,
+              multiColor,
+              fontWeight,
+              weightTransition,
+              fontStyle,
+              textCasing,
+              primaryColor,
+              highlightColor,
+              outlineColor,
+              outlineSize,
+              backgroundColor,
+            }}
+            onApplyPreset={(s: SavedPresetSettings) => {
+              setSelectedStyle(s.captionStyle);
+              setCaptionPosition(s.captionPosition);
+              setCustomFont(s.customFont);
+              setFontSize(s.fontSize);
+              setCaptionMode(s.captionMode);
+              setAutoEmojis(s.autoEmojis);
+              setMultiColor(s.multiColor);
+              setFontWeight(s.fontWeight);
+              setWeightTransition(s.weightTransition ?? "none");
+              setFontStyle(s.fontStyle);
+              setTextCasing(s.textCasing);
+              setPrimaryColor(s.primaryColor);
+              setHighlightColor(s.highlightColor);
+              setOutlineColor(s.outlineColor);
+              setOutlineSize(s.outlineSize);
+              setBackgroundColor(s.backgroundColor);
+            }}
+          />
+
+          {/* Card 3: Style & Typography */}
+          <div className="surface-card p-4">
+            <CaptionStylePicker
+              selectedStyle={selectedStyle}
+              onStyleChange={handleStyleChange}
+              customFont={customFont}
+              onFontChange={setCustomFont}
+              fontSize={fontSize}
+              onFontSizeChange={setFontSize}
+              captionMode={captionMode}
+              onCaptionModeChange={setCaptionMode}
+              autoEmojis={autoEmojis}
+              onAutoEmojisChange={setAutoEmojis}
+              multiColor={multiColor}
+              onMultiColorChange={setMultiColor}
+              fontWeight={fontWeight}
+              onFontWeightChange={setFontWeight}
+              weightTransition={weightTransition}
+              onWeightTransitionChange={setWeightTransition}
+              fontStyle={fontStyle}
+              onFontStyleChange={setFontStyle}
+              textCasing={textCasing}
+              onTextCasingChange={setTextCasing}
+              primaryColor={primaryColor}
+              onPrimaryColorChange={setPrimaryColor}
+              highlightColor={highlightColor}
+              onHighlightColorChange={setHighlightColor}
+              outlineColor={outlineColor}
+              onOutlineColorChange={setOutlineColor}
+              outlineSize={outlineSize}
+              onOutlineSizeChange={setOutlineSize}
+              backgroundColor={backgroundColor}
+              onBackgroundColorChange={setBackgroundColor}
+            />
+          </div>
         </div>
 
-        {/* ---------------- Stats ---------------- */}
-        <div
-          className="animate-fade-in mx-auto mt-16 max-w-2xl"
-          style={{ "--stagger": "0.4s" } as React.CSSProperties}
-        >
-          <div className="rule-fade mb-8" />
-          <div className="grid grid-cols-3 divide-x divide-line">
-            {stats.map((stat) => (
-              <div key={stat.label} className="px-2 text-center">
-                <div className="numeric text-2xl font-semibold tracking-[-0.03em] text-ink sm:text-[2rem]">
-                  {stat.value}
-                </div>
-                <div className="mt-1.5 text-[12.5px] text-ink-faint">
-                  {stat.label}
-                </div>
-              </div>
-            ))}
-          </div>
+        {/* Right: Sticky 9:16 Stage + Primary Action */}
+        <div className="space-y-3 lg:sticky lg:top-20">
+          <CaptionPreview
+            style={styleConfig}
+            position={captionPosition}
+            onPositionChange={setCaptionPosition}
+            customFont={customFont}
+            fontSize={fontSize}
+            captionMode={captionMode}
+            autoEmojis={autoEmojis}
+            multiColor={multiColor}
+            fontWeight={fontWeight}
+            weightTransition={weightTransition}
+            fontStyle={fontStyle}
+            textCasing={textCasing}
+            customPrimaryColor={primaryColor}
+            customHighlightColor={highlightColor}
+            customOutlineColor={outlineColor}
+            customOutlineSize={outlineSize}
+            customBackgroundColor={backgroundColor}
+          />
+
+          <button
+            type="button"
+            onClick={() => void handleSubmit()}
+            disabled={!file || isUploading}
+            className="btn-accent group flex w-full cursor-pointer items-center justify-center gap-2 py-3 text-sm"
+          >
+            {isUploading ? (
+              <>
+                <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                Uploading…
+              </>
+            ) : (
+              <>
+                Generate Captions
+                <ArrowRight className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5" />
+              </>
+            )}
+          </button>
+
+          <p className="text-center text-[11px] text-ink-faint">
+            Local processing · MP4, MOV, WebM up to 500 MB
+          </p>
         </div>
       </div>
     </section>
